@@ -73,6 +73,13 @@ function App() {
     if (metadata && typeof metadata === 'object') {
       const next = { calories: Number(metadata.calories) || goals.calories, protein: Number(metadata.protein) || goals.protein, carbs: Number(metadata.carbs) || goals.carbs, fat: Number(metadata.fat) || goals.fat }
       setMacroGoals(next); setGoalDraft(next)
+    } else if (!user) {
+      try {
+        const saved = localStorage.getItem('macrotrack_goals_guest')
+        const parsed = saved ? JSON.parse(saved) : null
+        const next = parsed ? { calories: Number(parsed.calories) || goals.calories, protein: Number(parsed.protein) || goals.protein, carbs: Number(parsed.carbs) || goals.carbs, fat: Number(parsed.fat) || goals.fat } : goals
+        setMacroGoals(next); setGoalDraft(next)
+      } catch { setMacroGoals(goals); setGoalDraft(goals) }
     } else {
       setMacroGoals(goals); setGoalDraft(goals)
     }
@@ -184,7 +191,7 @@ function App() {
       setProtein(String(Math.round(food.protein_g * Number(grams || 0) / 100 * 10) / 10))
       setCarbs(String(Math.round(food.carbohydrate_g * Number(grams || 0) / 100 * 10) / 10))
       setFat(String(Math.round(food.lipids_g * Number(grams || 0) / 100 * 10) / 10))
-      setNutritionSource('Estimativa calculada com dados TACO por 100 g. Você pode ajustar os valores.')
+      setNutritionSource('Estimativa calculada com dados TACO por 100 g. Você pode ajustar os valores. Fonte: NEPA/UNICAMP, TACO 4ª edição.')
     } catch (error) { setNutritionSource(error instanceof Error ? error.message : 'Erro ao consultar alimento.') }
     finally { setCatalogLoading(false) }
   }
