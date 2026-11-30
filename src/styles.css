@@ -108,3 +108,17 @@ button{cursor:pointer}
 @media(max-width:1000px){.sidebar{width:215px}.main-content{padding:0 28px 30px}.food-macros{gap:8px}}
 @media(max-width:760px){.sidebar{display:none}.main-content{padding:0 18px 25px}.topbar{height:62px}.mobile-brand{display:flex;align-items:center;gap:6px;font:800 17px Manrope,sans-serif;letter-spacing:-.7px}.mobile-brand .brand-mark{width:29px;height:29px}.date-label{display:none}.welcome{padding:29px 0 22px}.welcome p{max-width:280px;line-height:1.5}.streak{padding:8px}.summary-grid{grid-template-columns:1fr}.section-heading{margin-top:29px}.food-macros{display:none}.diary{padding:0 13px}.food-calories{min-width:58px}.remove-button{opacity:.7}}
 @media(max-width:480px){.welcome{align-items:flex-start;gap:10px}.welcome h1{font-size:25px}.welcome p{font-size:11px}.streak{margin-top:4px}.streak small{display:none}.section-heading h2{font-size:17px}.section-heading .primary-button{padding:9px;font-size:10px}.diary-toolbar{align-items:flex-start;flex-direction:column;padding:13px 0}.search-box{width:100%}.search-box input{width:100%}.diary-date{flex-wrap:wrap}.field-row,.four-fields{grid-template-columns:1fr 1fr}.save-preference{align-items:flex-start;flex-direction:column}.save-options{width:100%}.save-options button{flex:1;justify-content:center}.modal{padding:17px}.mode-tabs button{font-size:9px;gap:3px}.food-info strong{font-size:10px}}
+
+.account-panel{padding:15px 18px;margin:0 0 22px}
+.account-content,.account-row{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.account-content>div strong,.account-row strong{font-size:12px}
+.account-content p,.account-row small{display:block;margin:5px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
+.auth-form{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.auth-form input{width:175px;min-width:0;background:var(--input);border:1px solid var(--border);border-radius:7px;padding:9px 10px;color:var(--text);font-size:11px;outline:none}
+.auth-form input:focus{border-color:var(--accent)}
+.auth-form .primary-button{padding:9px 12px}
+.text-button{border:0;background:transparent;color:var(--accent);font-size:10px;padding:7px}
+.auth-message{font-size:10px;color:var(--accent);margin:10px 0 0}
+.account-actions{display:flex;gap:7px}
+.account-actions .secondary-button{padding:8px 10px;font-size:10px}
+@media(max-width:760px){.account-content,.account-row{align-items:stretch;flex-direction:column}.auth-form{display:grid;grid-template-columns:1fr}.auth-form input{width:100%}.account-actions{width:100%}.account-actions button{flex:1}}
