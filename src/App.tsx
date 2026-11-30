@@ -44,6 +44,15 @@ function App() {
   const [carbs, setCarbs] = useState('18')
   const [fat, setFat] = useState('4')
   const [query, setQuery] = useState('')
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [macroGoals, setMacroGoals] = useState(goals)
+  const [goalDraft, setGoalDraft] = useState(goals)
+  const [foodCatalog, setFoodCatalog] = useState<Array<{ id: number; description: string; category: string }>>([])
+  const [foodSearch, setFoodSearch] = useState('')
+  const [selectedFood, setSelectedFood] = useState<{ id: number; description: string; energy_kcal: number; protein_g: number; carbohydrate_g: number; lipids_g: number } | null>(null)
+  const [grams, setGrams] = useState('100')
+  const [nutritionSource, setNutritionSource] = useState('')
+  const [catalogLoading, setCatalogLoading] = useState(false)
 
 
   useEffect(() => {
@@ -58,6 +67,28 @@ function App() {
     })
     return () => subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    const metadata = user?.user_metadata?.macrotrack_goals
+    if (metadata && typeof metadata === 'object') {
+      const next = { calories: Number(metadata.calories) || goals.calories, protein: Number(metadata.protein) || goals.protein, carbs: Number(metadata.carbs) || goals.carbs, fat: Number(metadata.fat) || goals.fat }
+      setMacroGoals(next); setGoalDraft(next)
+    } else {
+      setMacroGoals(goals); setGoalDraft(goals)
+    }
+  }, [user?.id])
+
+  useEffect(() => {
+    if (inputMode !== 'search' || foodCatalog.length) return
+    let active = true
+    setCatalogLoading(true)
+    fetch('https://brolesi.github.io/taco/foods.json')
+      .then(response => { if (!response.ok) throw new Error('Não foi possível carregar a base TACO.'); return response.json() })
+      .then(data => { if (active) setFoodCatalog(data.foods ?? []) })
+      .catch(error => { if (active) setNutritionSource(error instanceof Error ? error.message : 'Erro ao carregar alimentos.') })
+      .finally(() => { if (active) setCatalogLoading(false) })
+    return () => { active = false }
+  }, [inputMode, foodCatalog.length])
 
   const storageKey = user ? 'user:' + user.id : 'guest'
 
@@ -139,12 +170,49 @@ function App() {
     fat: sum.fat + item.fat,
   }), { calories: 0, protein: 0, carbs: 0, fat: 0 }), [entries])
 
-  const remaining = Math.max(goals.calories - totals.calories, 0)
-  const progress = Math.min((totals.calories / goals.calories) * 100, 100)
+  const remaining = Math.max(macroGoals.calories - totals.calories, 0)
+  const progress = Math.min((totals.calories / macroGoals.calories) * 100, 100)
+
+  async function selectCatalogFood(id: number) {
+    setCatalogLoading(true); setNutritionSource('')
+    try {
+      const response = await fetch('https://brolesi.github.io/taco/foods/' + id + '.json')
+      if (!response.ok) throw new Error('Não foi possível carregar os dados deste alimento.')
+      const food = await response.json()
+      setSelectedFood(food); setName(food.description); setPortion(grams + ' g')
+      setCalories(String(Math.round(food.energy_kcal * Number(grams || 0) / 100 * 10) / 10))
+      setProtein(String(Math.round(food.protein_g * Number(grams || 0) / 100 * 10) / 10))
+      setCarbs(String(Math.round(food.carbohydrate_g * Number(grams || 0) / 100 * 10) / 10))
+      setFat(String(Math.round(food.lipids_g * Number(grams || 0) / 100 * 10) / 10))
+      setNutritionSource('Estimativa calculada com dados TACO por 100 g. Você pode ajustar os valores.')
+    } catch (error) { setNutritionSource(error instanceof Error ? error.message : 'Erro ao consultar alimento.') }
+    finally { setCatalogLoading(false) }
+  }
+
+  function updateGrams(value: string) {
+    setGrams(value); const amount = Number(value); setPortion(value ? value + ' g' : '')
+    if (!selectedFood || !Number.isFinite(amount) || amount < 0) return
+    setCalories(String(Math.round(selectedFood.energy_kcal * amount / 100 * 10) / 10))
+    setProtein(String(Math.round(selectedFood.protein_g * amount / 100 * 10) / 10))
+    setCarbs(String(Math.round(selectedFood.carbohydrate_g * amount / 100 * 10) / 10))
+    setFat(String(Math.round(selectedFood.lipids_g * amount / 100 * 10) / 10))
+  }
+
+  async function saveGoals() {
+    const next = { calories: Math.max(1, Number(goalDraft.calories) || goals.calories), protein: Math.max(1, Number(goalDraft.protein) || goals.protein), carbs: Math.max(1, Number(goalDraft.carbs) || goals.carbs), fat: Math.max(1, Number(goalDraft.fat) || goals.fat) }
+    if (user && supabase) {
+      const { error } = await supabase.auth.updateUser({ data: { macrotrack_goals: next } })
+      if (error) { setAuthMessage('Não foi possível salvar suas metas: ' + error.message); return }
+    } else {
+      try { localStorage.setItem('macrotrack_goals_guest', JSON.stringify(next)) }
+      catch { setAuthMessage('Não foi possível salvar as metas neste dispositivo.'); return }
+    }
+    setMacroGoals(next); setGoalDraft(next); setProfileOpen(false); setAuthMessage('Metas atualizadas.')
+  }
 
   function resetForm() {
     setName(''); setPortion(''); setCalories('150'); setProtein('10'); setCarbs('18'); setFat('4')
-    setPending(null); setInputMode('manual')
+    setPending(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource('')
   }
 
   function addFood() {
@@ -219,7 +287,7 @@ function App() {
           <div className="mobile-brand"><span className="brand-mark"><Activity size={19} /></span> macro<span className="brand-accent">track</span></div>
           <div className="date-label">SEGUNDA-FEIRA, 30 DE NOVEMBRO</div>
           <div className="top-actions">
-            <button className="icon-button" aria-label="Ajuda"><CircleHelp size={18} /></button>
+            <button className="icon-button" aria-label="Ajuda"><CircleHelp size={18} /></button><button className="secondary-button" onClick={() => { setGoalDraft(macroGoals); setProfileOpen(true) }}>Perfil e metas</button>
             <button className="icon-button" aria-label="Alternar tema" onClick={() => setDark(!dark)}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
             <button className="avatar small-avatar">D</button>
           </div>
@@ -247,15 +315,15 @@ function App() {
             <div className="card-heading"><span>Calorias consumidas</span><span className="metric-icon orange"><Flame size={17} /></span></div>
             <div className="calorie-number">{number(totals.calories)} <small>kcal</small></div>
             <div className="progress-track"><div className="progress-fill" style={{ width: progress + '%' }} /></div>
-            <div className="progress-meta"><span>{number(remaining)} kcal restantes</span><span>Meta: {number(goals.calories)}</span></div>
+            <div className="progress-meta"><span>{number(remaining)} kcal restantes</span><span>Meta: {number(macroGoals.calories)}</span></div>
             <div className="calorie-foot"><span><ArrowUpRight size={15} /> {Math.round(progress)}% da meta diária</span><span>Hoje</span></div>
           </article>
           <article className="card macro-card">
             <div className="card-heading"><span>Macronutrientes</span><span className="metric-icon green"><Apple size={17} /></span></div>
             <div className="macro-list">
-              <MacroLine label="Proteínas" value={totals.protein} goal={goals.protein} color="purple" />
-              <MacroLine label="Carboidratos" value={totals.carbs} goal={goals.carbs} color="blue" />
-              <MacroLine label="Gorduras" value={totals.fat} goal={goals.fat} color="yellow" />
+              <MacroLine label="Proteínas" value={totals.protein} goal={macroGoals.protein} color="purple" />
+              <MacroLine label="Carboidratos" value={totals.carbs} goal={macroGoals.carbs} color="blue" />
+              <MacroLine label="Gorduras" value={totals.fat} goal={macroGoals.fat} color="yellow" />
             </div>
           </article>
         </section>
@@ -278,6 +346,19 @@ function App() {
         <footer className="footer-note">{!storageReady ? "Carregando seu diário..." : storageAvailable ? user ? cloudStatus + " Seus registros também ficam disponíveis offline neste dispositivo." : "Seus registros são salvos neste dispositivo e continuam disponíveis offline. Entre para ativar a sincronização na nuvem." : "Não foi possível acessar o armazenamento local. Seus registros podem não ser mantidos após fechar o app."} Confira as informações nutricionais antes de tomar decisões alimentares.</footer>
       </main>
 
+      {profileOpen && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setProfileOpen(false) }}>
+        <section className="modal profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+          <div className="modal-header"><div><div className="eyebrow">CONFIGURAÇÕES PESSOAIS</div><h2 id="profile-title">Meu perfil e metas</h2></div><button className="icon-button" onClick={() => setProfileOpen(false)} aria-label="Fechar"><X size={20} /></button></div>
+          <p className="profile-description">Defina seus objetivos diários. As metas ficam vinculadas à sua conta quando você está conectado.</p>
+          <div className="form-fields goal-fields">
+            <label>Calorias diárias (kcal)<input type="number" min="1" value={goalDraft.calories} onChange={event => setGoalDraft(current => ({ ...current, calories: Number(event.target.value) }))} /></label>
+            <label>Proteínas (g)<input type="number" min="1" value={goalDraft.protein} onChange={event => setGoalDraft(current => ({ ...current, protein: Number(event.target.value) }))} /></label>
+            <label>Carboidratos (g)<input type="number" min="1" value={goalDraft.carbs} onChange={event => setGoalDraft(current => ({ ...current, carbs: Number(event.target.value) }))} /></label>
+            <label>Gorduras (g)<input type="number" min="1" value={goalDraft.fat} onChange={event => setGoalDraft(current => ({ ...current, fat: Number(event.target.value) }))} /></label>
+          </div>
+          <div className="modal-actions"><button className="secondary-button" onClick={() => setProfileOpen(false)}>Cancelar</button><button className="primary-button" onClick={() => void saveGoals()}>Salvar metas</button></div>
+        </section>
+      </div>}
       {modalOpen && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setModalOpen(false); resetForm() } }}>
         <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <div className="modal-header"><div><div className="eyebrow">DIÁRIO ALIMENTAR</div><h2 id="modal-title">Adicionar alimento</h2></div><button className="icon-button" onClick={() => { setModalOpen(false); resetForm() }} aria-label="Fechar"><X size={20} /></button></div>
@@ -288,10 +369,17 @@ function App() {
             <button className={inputMode === 'photo' ? 'selected' : ''} onClick={() => setInputMode('photo')}><Camera size={15} /> Foto</button>
           </div>
           {inputMode === 'audio' || inputMode === 'photo' ? <div className="upload-panel"><div className="upload-icon">{inputMode === 'audio' ? <AudioLines size={25} /> : <Camera size={25} />}</div><strong>{inputMode === 'audio' ? 'Envie um áudio da sua refeição' : 'Envie uma foto da sua refeição'}</strong><p>{inputMode === 'audio' ? 'A transcrição e interpretação por IA serão adicionadas em uma próxima etapa.' : 'A estimativa dos alimentos e porções por IA será adicionada em uma próxima etapa.'}</p><label className="secondary-button">{inputMode === 'audio' ? 'Selecionar áudio' : 'Selecionar imagem'}<input type="file" accept={inputMode === 'audio' ? 'audio/*' : 'image/*'} onChange={event => event.target.files?.[0] && alert('Arquivo selecionado. A análise ainda não está conectada.')} /></label></div> : <div className="form-fields">
-            {inputMode === 'search' && <div className="notice"><Search size={16} /> A pesquisa em bases nutricionais será conectada em uma próxima etapa. Por enquanto, informe os dados manualmente.</div>}
+            {inputMode === 'search' && <div className="catalog-panel">
+              <label>Pesquisar na Tabela TACO<input value={foodSearch} onChange={event => setFoodSearch(event.target.value)} placeholder="Ex.: arroz branco, frango, banana" /></label>
+              <div className="catalog-results">{catalogLoading && <small>Carregando base de alimentos...</small>}
+                {foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).slice(0, 8).map(food => <button type="button" key={food.id} onClick={() => void selectCatalogFood(food.id)}><strong>{food.description}</strong><small>{food.category}</small></button>)}
+                {!catalogLoading && foodSearch && foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).length === 0 && <small>Nenhum alimento encontrado.</small>}
+              </div>
+              {nutritionSource && <div className="notice">{nutritionSource}</div>}
+            </div>
             <label>Nome do alimento<input value={name} onChange={event => setName(event.target.value)} placeholder="Ex.: Peito de frango grelhado" autoFocus /></label>
-            <div className="field-row"><label>Quantidade / porção<input value={portion} onChange={event => setPortion(event.target.value)} placeholder="Ex.: 120 g" /></label><label>Refeição<select value={meal} onChange={event => setMeal(event.target.value as MealType)}>{mealTypes.map(item => <option key={item}>{item}</option>)}</select></label></div>
-            <div className="nutrition-label">INFORMAÇÕES NUTRICIONAIS</div>
+            <div className="field-row"><label>{selectedFood ? 'Quantidade (gramas)' : 'Quantidade / porção'}<input value={selectedFood ? grams : portion} onChange={event => selectedFood ? updateGrams(event.target.value) : setPortion(event.target.value)} placeholder="Ex.: 120 g" /></label><label>Refeição<select value={meal} onChange={event => setMeal(event.target.value as MealType)}>{mealTypes.map(item => <option key={item}>{item}</option>)}</select></label></div>
+            {selectedFood && <div className="notice">Valores estimados a partir da TACO, referência de 100 g, recalculados para a quantidade informada. Os campos abaixo continuam editáveis.</div>}<div className="nutrition-label">INFORMAÇÕES NUTRICIONAIS, EDITE SE NECESSÁRIO</div>
             <div className="field-row four-fields"><label>Calorias (kcal)<input type="number" min="0" value={calories} onChange={event => setCalories(event.target.value)} /></label><label>Proteínas (g)<input type="number" min="0" value={protein} onChange={event => setProtein(event.target.value)} /></label><label>Carboidratos (g)<input type="number" min="0" value={carbs} onChange={event => setCarbs(event.target.value)} /></label><label>Gorduras (g)<input type="number" min="0" value={fat} onChange={event => setFat(event.target.value)} /></label></div>
           </div>}
           <div className="save-preference"><div><strong>Como deseja registrar?</strong><small>Você pode alterar essa opção quando quiser.</small></div><div className="save-options"><button className={saveMode === 'confirm' ? 'chosen' : ''} onClick={() => setSaveMode('confirm')}><Check size={14} /> Confirmar antes</button><button className={saveMode === 'automatic' ? 'chosen' : ''} onClick={() => setSaveMode('automatic')}><ArrowUpRight size={14} /> Automático</button></div></div>
