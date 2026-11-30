@@ -14,10 +14,21 @@ import type { User } from '@supabase/supabase-js'
 type InputMode = 'manual' | 'search' | 'audio' | 'photo'
 type SaveMode = 'confirm' | 'automatic'
 type CustomFood = { id: string; name: string; calories: number; protein: number; carbs: number; fat: number }
-type AiFoodDraft = { name: string; grams: number; calories: number; protein: number; carbs: number; fat: number }
 
 const number = (value: number) => Math.round(value).toLocaleString('pt-BR')
 const decimal = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+
+type BrowserSpeechRecognition = {
+  lang: string
+  continuous: boolean
+  interimResults: boolean
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+  onerror: (() => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition
 
 function App() {
   const [entries, setEntries] = useState<FoodEntry[]>([])
@@ -61,13 +72,10 @@ function App() {
   const [grams, setGrams] = useState('100')
   const [nutritionSource, setNutritionSource] = useState('')
   const [catalogLoading, setCatalogLoading] = useState(false)
-  const [aiItems, setAiItems] = useState<AiFoodDraft[]>([])
-  const [aiBusy, setAiBusy] = useState(false)
-  const [aiError, setAiError] = useState('')
   const [aiTranscript, setAiTranscript] = useState('')
   const [isRecording, setIsRecording] = useState(false)
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
-  const audioChunksRef = useRef<Blob[]>([])
+  const [photoName, setPhotoName] = useState('')
+  const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
 
 
   useEffect(() => {
@@ -273,77 +281,59 @@ function App() {
     setMacroGoals(next); setGoalDraft(next); setProfileOpen(false); setAuthMessage('Metas atualizadas.')
   }
 
-  async function analyzeMedia(file: File, kind: 'audio' | 'photo') {
-    setAiError(''); setAiTranscript(''); setAiItems([])
-    if (!user || !supabase) { setAiError('Entre na sua conta para usar a análise por IA.'); return }
-    if (file.size > 4 * 1024 * 1024) { setAiError('O arquivo deve ter no máximo 4 MB.'); return }
-    setAiBusy(true)
+  function startAudioRecording() {
+    setAiTranscript('')
+    const speechWindow = window as Window & {
+      SpeechRecognition?: BrowserSpeechRecognitionConstructor
+      webkitSpeechRecognition?: BrowserSpeechRecognitionConstructor
+    }
+    const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition
+    if (!Recognition) {
+      setAuthMessage('A transcrição por voz não é compatível com este navegador. Use Digitar ou Pesquisar.')
+      return
+    }
     try {
-      const { data, error } = await supabase.auth.getSession()
-      if (error || !data.session?.access_token) throw new Error('Sua sessão expirou. Entre novamente na sua conta.')
-      const body = new FormData()
-      body.append('file', file)
-      body.append('kind', kind)
-      const response = await fetch('/api/meal-analysis', { method: 'POST', headers: { Authorization: 'Bearer ' + data.session.access_token }, body })
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error || 'Não foi possível analisar o arquivo.')
-      const items = Array.isArray(result.items) ? result.items as AiFoodDraft[] : []
-      if (!items.length) throw new Error('Nenhum alimento foi identificado. Tente outro arquivo ou descreva a refeição.')
-      setAiTranscript(typeof result.transcript === 'string' ? result.transcript : '')
-      if (saveMode === 'automatic') {
-        setEntries(current => [...current, ...items.map(item => ({ id: crypto.randomUUID(), name: item.name, portion: item.grams + ' g (estimado)', calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, meal }))])
-        setModalOpen(false); resetForm()
-      } else setAiItems(items)
-    } catch (error) { setAiError(error instanceof Error ? error.message : 'Falha ao analisar o arquivo.') }
-    finally { setAiBusy(false) }
-  }
-
-  async function startAudioRecording() {
-    setAiError(''); setAiTranscript(''); setAiItems([])
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setAiError('Seu navegador não permite gravar áudio. Use a opção de enviar um arquivo.'); return }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const recorder = new MediaRecorder(stream)
-      audioChunksRef.current = []
-      recorder.ondataavailable = event => { if (event.data.size) audioChunksRef.current.push(event.data) }
-      recorder.onerror = () => { stream.getTracks().forEach(track => track.stop()); setIsRecording(false); setAiError('Não foi possível gravar o áudio.') }
-      recorder.onstop = () => {
-        stream.getTracks().forEach(track => track.stop())
-        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
-        const extension = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm'
-        if (blob.size) void analyzeMedia(new File([blob], 'refeicao.' + extension, { type: blob.type }), 'audio')
-        else setAiError('A gravação ficou vazia. Tente novamente.')
+      const recognition = new Recognition()
+      recognition.lang = 'pt-BR'
+      recognition.continuous = false
+      recognition.interimResults = false
+      recognition.onresult = event => {
+        const transcript = Array.from(event.results).map(result => result[0]?.transcript ?? '').join(' ').trim()
+        if (!transcript) {
+          setAuthMessage('Não foi possível reconhecer a fala. Tente novamente ou digite o alimento.')
+          return
+        }
+        setAiTranscript(transcript)
+        setName(transcript)
+        setPortion('')
+        setInputMode('manual')
+        setAuthMessage('Transcrição preenchida no campo de alimento. Confira e informe a quantidade e os valores nutricionais, ou pesquise o alimento na TACO.')
       }
-      mediaRecorderRef.current = recorder
-      recorder.start()
+      recognition.onerror = () => setAuthMessage('Não foi possível transcrever o áudio. Verifique a permissão do microfone ou use Digitar.')
+      recognition.onend = () => setIsRecording(false)
+      speechRecognitionRef.current = recognition
+      recognition.start()
       setIsRecording(true)
-    } catch { setAiError('Não foi possível acessar o microfone. Verifique a permissão do navegador.') }
+      setAuthMessage('O navegador está ouvindo. Fale o nome dos alimentos e as quantidades.')
+    } catch {
+      setIsRecording(false)
+      setAuthMessage('Não foi possível iniciar a transcrição. Tente novamente.')
+    }
   }
 
   function stopAudioRecording() {
-    if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop()
+    speechRecognitionRef.current?.stop()
     setIsRecording(false)
-  }
-
-  function updateAiItem(index: number, field: keyof AiFoodDraft, value: string) {
-    setAiItems(current => current.map((item, itemIndex) => {
-      if (itemIndex !== index) return item
-      const updated = { ...item }
-      if (field === 'name') updated.name = value
-      else updated[field] = Number(value)
-      return updated
-    }))
-  }
-
-  function confirmAiItems() {
-    if (!aiItems.length) return
-    setEntries(current => [...current, ...aiItems.map(item => ({ id: crypto.randomUUID(), name: item.name.trim(), portion: item.grams + ' g (estimado)', calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, meal }))])
-    setAiItems([]); setModalOpen(false); resetForm()
   }
 
   function resetForm() {
     setName(''); setPortion(''); setCalories('150'); setProtein('10'); setCarbs('18'); setFat('4')
-    setPending(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setAiItems([]); setAiError(''); setAiTranscript('')
+    setPending(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setAiTranscript(''); setPhotoName('')
+  }
+
+ {
+    setName(''); setPortion(''); setCalories('150'); setProtein('10'); setCarbs('18'); setFat('4')
+    setPending(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setAiTranscript(''); setPhotoName('')
   }
 
   function addFood() {
@@ -499,7 +489,7 @@ function App() {
             <button className={inputMode === 'audio' ? 'selected' : ''} onClick={() => setInputMode('audio')}><AudioLines size={15} /> Áudio</button>
             <button className={inputMode === 'photo' ? 'selected' : ''} onClick={() => setInputMode('photo')}><Camera size={15} /> Foto</button>
           </div>
-          {inputMode === 'audio' || inputMode === 'photo' ? <div className="upload-panel"><div className="upload-icon">{inputMode === 'audio' ? <AudioLines size={25} /> : <Camera size={25} />}</div><strong>{inputMode === 'audio' ? 'Registre sua refeição falando' : 'Fotografe sua refeição'}</strong><p>{inputMode === 'audio' ? 'Grave uma descrição do que comeu ou envie um áudio pronto. A IA transcreve e estima os macros.' : 'Envie uma foto para a IA identificar os alimentos e estimar as porções. O peso pela imagem não é exato.'}</p>{inputMode === 'audio' && <button type="button" className={isRecording ? 'record-button recording' : 'primary-button'} onClick={() => isRecording ? stopAudioRecording() : void startAudioRecording()} disabled={aiBusy}>{isRecording ? 'Parar gravação' : 'Gravar áudio'}</button>}<label className="secondary-button">{inputMode === 'audio' ? 'Enviar arquivo de áudio' : 'Selecionar foto'}<input type="file" accept={inputMode === 'audio' ? 'audio/*' : 'image/jpeg,image/png,image/webp,image/heic'} onChange={event => { const file = event.target.files?.[0]; if (file) void analyzeMedia(file, inputMode); event.currentTarget.value = '' }} /></label>{aiBusy && <div className="notice">{inputMode === 'audio' ? 'Transcrevendo e analisando sua refeição...' : 'Analisando a imagem e estimando as porções...'}</div>}{aiError && <div className="notice ai-error" role="alert">{aiError}</div>}{aiTranscript && <div className="notice"><strong>Transcrição:</strong> {aiTranscript}</div>}{aiItems.length > 0 && <div className="ai-review-list"><strong>Confira os alimentos identificados</strong><small>As quantidades e os macros são estimativas. Edite os valores antes de salvar, se necessário.</small>{aiItems.map((item, index) => <div className="ai-review-item" key={index}><label>Alimento<input value={item.name} onChange={event => updateAiItem(index, 'name', event.target.value)} /></label><div className="field-row"><label>Quantidade (g)<input type="number" min="1" value={item.grams} onChange={event => updateAiItem(index, 'grams', event.target.value)} /></label><label>Calorias (kcal)<input type="number" min="0" step="0.1" value={item.calories} onChange={event => updateAiItem(index, 'calories', event.target.value)} /></label></div><div className="field-row four-fields"><label>Proteínas (g)<input type="number" min="0" step="0.1" value={item.protein} onChange={event => updateAiItem(index, 'protein', event.target.value)} /></label><label>Carboidratos (g)<input type="number" min="0" step="0.1" value={item.carbs} onChange={event => updateAiItem(index, 'carbs', event.target.value)} /></label><label>Gorduras (g)<input type="number" min="0" step="0.1" value={item.fat} onChange={event => updateAiItem(index, 'fat', event.target.value)} /></label></div></div>)}<button type="button" className="primary-button full-button" onClick={confirmAiItems} disabled={aiItems.some(item => !item.name.trim() || ![item.grams,item.calories,item.protein,item.carbs,item.fat].every(value => Number.isFinite(value) && value >= 0) || item.grams <= 0)}>Adicionar alimentos ao diário</button></div>}</div> : <div className="form-fields">
+          {inputMode === 'audio' || inputMode === 'photo' ? <div className="upload-panel"><div className="upload-icon">{inputMode === 'audio' ? <AudioLines size={25} /> : <Camera size={25} />}</div><strong>{inputMode === 'audio' ? 'Registre sua refeição falando' : 'Use uma foto como referência'}</strong><p>{inputMode === 'audio' ? 'A transcrição usa o recurso de reconhecimento de voz do navegador, quando disponível. Ela preenche o campo de alimento, mas não calcula os macros automaticamente.' : 'A foto fica apenas como referência visual. Sem serviço de IA pago, o aplicativo não identifica os alimentos automaticamente. Use Pesquisar ou Digitar para registrar a refeição.'}</p>{inputMode === 'audio' && <button type="button" className={isRecording ? 'record-button recording' : 'primary-button'} onClick={() => isRecording ? stopAudioRecording() : startAudioRecording()}>{isRecording ? 'Parar de ouvir' : 'Falar alimento'}</button>}{inputMode === 'photo' && <label className="secondary-button">Selecionar foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files?.[0]; if (file) setPhotoName(file.name); event.currentTarget.value = '' }} /></label>}{photoName && <div className="notice">Foto selecionada: {photoName}. Use as abas Pesquisar ou Digitar para registrar os alimentos e conferir os macros.</div>}{aiTranscript && <div className="notice"><strong>Texto reconhecido:</strong> {aiTranscript}</div>}<div className="notice">Nenhuma chamada à API paga é feita por esses recursos. O reconhecimento de voz depende do suporte e das condições do navegador.</div></div>: <div className="form-fields">
             {inputMode === 'search' && <div className="catalog-panel">
               <label>Pesquisar na Tabela TACO<input value={foodSearch} onChange={event => setFoodSearch(event.target.value)} placeholder="Ex.: arroz branco, frango, banana" /></label>
               <div className="catalog-results">{catalogLoading && <small>Carregando base de alimentos...</small>}
@@ -532,7 +522,7 @@ function App() {
           </div>}
           <div className="save-preference"><div><strong>Como deseja registrar?</strong><small>Você pode alterar essa opção quando quiser.</small></div><div className="save-options"><button className={saveMode === 'confirm' ? 'chosen' : ''} onClick={() => setSaveMode('confirm')}><Check size={14} /> Confirmar antes</button><button className={saveMode === 'automatic' ? 'chosen' : ''} onClick={() => setSaveMode('automatic')}><ArrowUpRight size={14} /> Automático</button></div></div>
           {pending && <div className="pending-review"><strong>Confira antes de salvar</strong><span>{pending.name}, {pending.portion}</span><span>{pending.calories} kcal · {pending.protein}g proteínas · {pending.carbs}g carboidratos · {pending.fat}g gorduras</span><button className="primary-button full-button" onClick={confirmFood}><Check size={16} /> Confirmar registro</button></div>}
-          {!pending && aiItems.length === 0 && <div className="modal-actions"><button className="secondary-button" onClick={() => { setModalOpen(false); resetForm() }}>Cancelar</button>{(inputMode === 'manual' || inputMode === 'search') && <button className="primary-button" onClick={addFood} disabled={!name.trim()}><Plus size={16} /> Adicionar ao diário</button>}</div>}
+          {!pending && <div className="modal-actions"><button className="secondary-button" onClick={() => { setModalOpen(false); resetForm() }}>Cancelar</button>{(inputMode === 'manual' || inputMode === 'search') && <button className="primary-button" onClick={addFood} disabled={!name.trim()}><Plus size={16} /> Adicionar ao diário</button>}</div>}
         </section>
       </div>}
     </div>
