@@ -94,22 +94,6 @@ function App() {
 
   useEffect(() => {
     if (inputMode !== 'search' || foodCatalog.length) return
-  useEffect(() => {
-    const savedFoods = user?.user_metadata?.macrotrack_custom_foods
-    if (Array.isArray(savedFoods)) {
-      setCustomFoods(savedFoods)
-    } else if (!user) {
-      try {
-        const saved = localStorage.getItem('macrotrack_custom_foods_guest')
-        const parsed = saved ? JSON.parse(saved) : []
-        setCustomFoods(Array.isArray(parsed) ? parsed : [])
-      } catch { setCustomFoods([]) }
-    } else {
-      setCustomFoods([])
-    }
-  }, [user?.id])
-
-
     let active = true
     setCatalogLoading(true)
     fetch('https://brolesi.github.io/taco/foods.json')
@@ -119,6 +103,18 @@ function App() {
       .finally(() => { if (active) setCatalogLoading(false) })
     return () => { active = false }
   }, [inputMode, foodCatalog.length])
+
+  useEffect(() => {
+    const savedFoods = user?.user_metadata?.macrotrack_custom_foods
+    if (Array.isArray(savedFoods)) setCustomFoods(savedFoods)
+    else if (!user) {
+      try {
+        const saved = localStorage.getItem('macrotrack_custom_foods_guest')
+        const parsed = saved ? JSON.parse(saved) : []
+        setCustomFoods(Array.isArray(parsed) ? parsed : [])
+      } catch { setCustomFoods([]) }
+    } else setCustomFoods([])
+  }, [user?.id])
 
   const storageKey = user ? 'user:' + user.id : 'guest'
 
@@ -219,16 +215,10 @@ function App() {
     finally { setCatalogLoading(false) }
   }
 
-  function updateGrams(value: string) {  function selectCustomFood(food: CustomFood) {
+  function selectCustomFood(food: CustomFood) {
     const reference = { description: food.name, energy_kcal: food.calories, protein_g: food.protein, carbohydrate_g: food.carbs, lipids_g: food.fat }
-    setSelectedFood(reference)
-    setName(food.name)
-    setGrams('100')
-    setPortion('100 g')
-    setCalories(String(food.calories))
-    setProtein(String(food.protein))
-    setCarbs(String(food.carbs))
-    setFat(String(food.fat))
+    setSelectedFood(reference); setName(food.name); setGrams('100'); setPortion('100 g')
+    setCalories(String(food.calories)); setProtein(String(food.protein)); setCarbs(String(food.carbs)); setFat(String(food.fat))
     setNutritionSource('Valores cadastrados por você, calculados proporcionalmente a partir de 100 g. Você pode ajustar os macros.')
   }
 
@@ -236,9 +226,8 @@ function App() {
     const foodName = customFoodName.trim()
     if (!foodName) return
     const values = [customFoodCalories, customFoodProtein, customFoodCarbs, customFoodFat].map(Number)
-    if (values.some(value => !Number.isFinite(value) || value < 0) || customFoodCalories.trim() === '') {
-      setNutritionSource('Informe valores nutricionais válidos para 100 g.')
-      return
+    if (customFoodCalories.trim() === '' || values.some(value => !Number.isFinite(value) || value < 0)) {
+      setNutritionSource('Informe valores nutricionais válidos para 100 g.'); return
     }
     const nextFood: CustomFood = { id: crypto.randomUUID(), name: foodName, calories: values[0], protein: values[1], carbs: values[2], fat: values[3] }
     const next = [...customFoods.filter(food => food.name.toLocaleLowerCase() !== foodName.toLocaleLowerCase()), nextFood]
@@ -249,13 +238,14 @@ function App() {
       try { localStorage.setItem('macrotrack_custom_foods_guest', JSON.stringify(next)) }
       catch { setNutritionSource('Não foi possível salvar neste dispositivo.'); return }
     }
-    setCustomFoods(next)
-    setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat('')
+    setCustomFoods(next); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat('')
     setNutritionSource('Alimento salvo na sua biblioteca. Ele poderá ser reutilizado em outros dias.')
   }
 
-
-    setGrams(value); const amount = Number(value); setPortion(value ? value + ' g' : '')
+  function updateGrams(value: string) {
+    setGrams(value)
+    const amount = Number(value)
+    setPortion(value ? value + ' g' : '')
     if (!selectedFood || !Number.isFinite(amount) || amount < 0) return
     setCalories(String(Math.round(selectedFood.energy_kcal * amount / 100 * 10) / 10))
     setProtein(String(Math.round(selectedFood.protein_g * amount / 100 * 10) / 10))
