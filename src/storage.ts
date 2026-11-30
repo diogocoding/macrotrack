@@ -29,7 +29,16 @@ export async function loadEntries(key = ENTRIES_KEY): Promise<FoodEntry[] | null
     return await new Promise((resolve, reject) => {
       const transaction = database.transaction(STORE_NAME, 'readonly')
       const request = transaction.objectStore(STORE_NAME).get(key)
-      request.onsuccess = () => resolve((request.result as FoodEntry[] | undefined) ?? null)
+      request.onsuccess = () => {
+        const current = request.result as FoodEntry[] | undefined
+        if (current !== undefined || key !== 'guest') {
+          resolve(current ?? null)
+          return
+        }
+        const legacyRequest = transaction.objectStore(STORE_NAME).get(ENTRIES_KEY)
+        legacyRequest.onsuccess = () => resolve((legacyRequest.result as FoodEntry[] | undefined) ?? null)
+        legacyRequest.onerror = () => reject(legacyRequest.error ?? new Error('Falha ao recuperar registros antigos.'))
+      }
       request.onerror = () => reject(request.error ?? new Error('Falha ao recuperar registros.'))
       transaction.onabort = () => reject(transaction.error ?? new Error('Leitura cancelada.'))
     })
