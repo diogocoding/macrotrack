@@ -5,7 +5,7 @@ import {
   ChevronDown, CircleHelp, Flame, Leaf, Moon, Plus, Search, Settings2,
   Sun, Target, Trash2, Utensils, X
 } from 'lucide-react'
-import { initialEntries, goals, mealTypes } from './data'
+import { goals, mealTypes } from './data'
 import type { FoodEntry, MealType } from './types'
 import { loadEntries, saveEntries } from './storage'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
