@@ -23,12 +23,12 @@ function openDatabase(): Promise<IDBDatabase> {
   })
 }
 
-export async function loadEntries(): Promise<FoodEntry[] | null> {
+export async function loadEntries(key = ENTRIES_KEY): Promise<FoodEntry[] | null> {
   const database = await openDatabase()
   try {
     return await new Promise((resolve, reject) => {
       const transaction = database.transaction(STORE_NAME, 'readonly')
-      const request = transaction.objectStore(STORE_NAME).get(ENTRIES_KEY)
+      const request = transaction.objectStore(STORE_NAME).get(key)
       request.onsuccess = () => resolve((request.result as FoodEntry[] | undefined) ?? null)
       request.onerror = () => reject(request.error ?? new Error('Falha ao recuperar registros.'))
       transaction.onabort = () => reject(transaction.error ?? new Error('Leitura cancelada.'))
@@ -38,12 +38,12 @@ export async function loadEntries(): Promise<FoodEntry[] | null> {
   }
 }
 
-export async function saveEntries(entries: FoodEntry[]): Promise<void> {
+export async function saveEntries(entries: FoodEntry[], key = ENTRIES_KEY): Promise<void> {
   const database = await openDatabase()
   try {
     await new Promise<void>((resolve, reject) => {
       const transaction = database.transaction(STORE_NAME, 'readwrite')
-      transaction.objectStore(STORE_NAME).put(entries, ENTRIES_KEY)
+      transaction.objectStore(STORE_NAME).put(entries, key)
       transaction.oncomplete = () => resolve()
       transaction.onerror = () => reject(transaction.error ?? new Error('Falha ao salvar registros.'))
       transaction.onabort = () => reject(transaction.error ?? new Error('Salvamento cancelado.'))
