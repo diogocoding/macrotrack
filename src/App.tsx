@@ -92,6 +92,7 @@ function App() {
 
   useEffect(() => {
     if (!user || !storageReady || loadedStorageKey !== storageKey || !storageAvailable || !supabase) { setSyncUserId(null); return }
+    const activeUser = user
     let active = true
     setSyncUserId(null)
     setCloudStatus('Conectando ao diário na nuvem...')
@@ -99,17 +100,17 @@ function App() {
       try {
         const service = await import('./services/foodEntries')
         const cloud = await service.fetchCloudEntries()
-        const local = await loadEntries('user:' + user.id) ?? []
+        const local = await loadEntries('user:' + activeUser.id) ?? []
         if (!active) return
         const merged = new Map<string, FoodEntry>()
         cloud.forEach(item => merged.set(item.id, item))
         local.forEach(item => merged.set(item.id, item))
         const combined = Array.from(merged.values())
         setEntries(combined)
-        await saveEntries(combined, 'user:' + user.id)
+        await saveEntries(combined, 'user:' + activeUser.id)
         await service.syncCloudEntries(combined)
         if (!active) return
-        setSyncUserId(user.id)
+        setSyncUserId(activeUser.id)
         setCloudStatus('Sincronizado com a nuvem.')
       } catch (error) {
         console.error('Erro ao sincronizar com Supabase:', error)
