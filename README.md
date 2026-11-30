@@ -17,7 +17,15 @@ Aplicação web instalável para registrar refeições e acompanhar calorias e m
 4. Configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` nas variáveis de ambiente da Vercel para Production, Preview e Development.
 5. Nunca exponha a chave `service_role` no frontend. A tabela usa Row Level Security para restringir cada conta aos próprios registros.
 
-## Análise de refeições por áudio e foto\n\nA análise multimodal usa uma função de servidor em `api/meal-analysis.ts`. O áudio é transcrito com `gpt-4o-mini-transcribe` e interpretado, enquanto fotos são analisadas com `gpt-4o-mini`. A API exige uma sessão Supabase válida, limita arquivos a 4 MB e mantém a chave OpenAI somente no servidor.\n\nConfigure `OPENAI_API_KEY` como variável **Encrypted** na Vercel para Production, Preview e Development. Não use o prefixo `VITE_` nessa chave e nunca a coloque no código do navegador. A utilização da API OpenAI pode gerar custos conforme o uso e os preços vigentes.\n\nA IA estima alimentos, quantidades e macronutrientes. Fotos não determinam peso exato e os resultados devem ser revisados antes de salvar. O usuário pode editar os valores no painel de revisão.\n\n## Armazenamento e sincronização
+## Análise de refeições por áudio e foto
+
+A análise multimodal usa uma função de servidor em `api/meal-analysis.ts`. O áudio é transcrito com `gpt-4o-mini-transcribe` e interpretado, enquanto fotos são analisadas com `gpt-4o-mini`. A API exige uma sessão Supabase válida, limita arquivos a 4 MB e mantém a chave OpenAI somente no servidor.
+
+Configure `OPENAI_API_KEY` como variável **Encrypted** na Vercel para Production, Preview e Development. Não use o prefixo `VITE_` nessa chave e nunca a coloque no código do navegador. A utilização da API OpenAI pode gerar custos conforme o uso e os preços vigentes.
+
+A IA estima alimentos, quantidades e macronutrientes. Fotos não determinam peso exato e os resultados devem ser revisados antes de salvar. O usuário pode editar os valores no painel de revisão.
+
+## Armazenamento e sincronização
 
 - IndexedDB mantém uma cópia local do diário para acesso offline.
 - Supabase PostgreSQL será o armazenamento principal sincronizado entre dispositivos.
