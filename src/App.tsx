@@ -13,6 +13,7 @@ import type { User } from '@supabase/supabase-js'
 
 type InputMode = 'manual' | 'search' | 'audio' | 'photo'
 type SaveMode = 'confirm' | 'automatic'
+type CustomFood = { id: string; name: string; calories: number; protein: number; carbs: number; fat: number }
 
 const number = (value: number) => Math.round(value).toLocaleString('pt-BR')
 const decimal = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
@@ -49,7 +50,13 @@ function App() {
   const [goalDraft, setGoalDraft] = useState(goals)
   const [foodCatalog, setFoodCatalog] = useState<Array<{ id: number; description: string; category: string }>>([])
   const [foodSearch, setFoodSearch] = useState('')
-  const [selectedFood, setSelectedFood] = useState<{ id: number; description: string; energy_kcal: number; protein_g: number; carbohydrate_g: number; lipids_g: number } | null>(null)
+  const [selectedFood, setSelectedFood] = useState<{ description: string; energy_kcal: number; protein_g: number; carbohydrate_g: number; lipids_g: number } | null>(null)
+  const [customFoods, setCustomFoods] = useState<CustomFood[]>([])
+  const [customFoodName, setCustomFoodName] = useState('')
+  const [customFoodCalories, setCustomFoodCalories] = useState('')
+  const [customFoodProtein, setCustomFoodProtein] = useState('')
+  const [customFoodCarbs, setCustomFoodCarbs] = useState('')
+  const [customFoodFat, setCustomFoodFat] = useState('')
   const [grams, setGrams] = useState('100')
   const [nutritionSource, setNutritionSource] = useState('')
   const [catalogLoading, setCatalogLoading] = useState(false)
@@ -87,6 +94,22 @@ function App() {
 
   useEffect(() => {
     if (inputMode !== 'search' || foodCatalog.length) return
+  useEffect(() => {
+    const savedFoods = user?.user_metadata?.macrotrack_custom_foods
+    if (Array.isArray(savedFoods)) {
+      setCustomFoods(savedFoods)
+    } else if (!user) {
+      try {
+        const saved = localStorage.getItem('macrotrack_custom_foods_guest')
+        const parsed = saved ? JSON.parse(saved) : []
+        setCustomFoods(Array.isArray(parsed) ? parsed : [])
+      } catch { setCustomFoods([]) }
+    } else {
+      setCustomFoods([])
+    }
+  }, [user?.id])
+
+
     let active = true
     setCatalogLoading(true)
     fetch('https://brolesi.github.io/taco/foods.json')
@@ -196,7 +219,42 @@ function App() {
     finally { setCatalogLoading(false) }
   }
 
-  function updateGrams(value: string) {
+  function updateGrams(value: string) {  function selectCustomFood(food: CustomFood) {
+    const reference = { description: food.name, energy_kcal: food.calories, protein_g: food.protein, carbohydrate_g: food.carbs, lipids_g: food.fat }
+    setSelectedFood(reference)
+    setName(food.name)
+    setGrams('100')
+    setPortion('100 g')
+    setCalories(String(food.calories))
+    setProtein(String(food.protein))
+    setCarbs(String(food.carbs))
+    setFat(String(food.fat))
+    setNutritionSource('Valores cadastrados por você, calculados proporcionalmente a partir de 100 g. Você pode ajustar os macros.')
+  }
+
+  async function saveCustomFood() {
+    const foodName = customFoodName.trim()
+    if (!foodName) return
+    const values = [customFoodCalories, customFoodProtein, customFoodCarbs, customFoodFat].map(Number)
+    if (values.some(value => !Number.isFinite(value) || value < 0) || customFoodCalories.trim() === '') {
+      setNutritionSource('Informe valores nutricionais válidos para 100 g.')
+      return
+    }
+    const nextFood: CustomFood = { id: crypto.randomUUID(), name: foodName, calories: values[0], protein: values[1], carbs: values[2], fat: values[3] }
+    const next = [...customFoods.filter(food => food.name.toLocaleLowerCase() !== foodName.toLocaleLowerCase()), nextFood]
+    if (user && supabase) {
+      const { error } = await supabase.auth.updateUser({ data: { macrotrack_custom_foods: next } })
+      if (error) { setNutritionSource('Não foi possível salvar na sua conta: ' + error.message); return }
+    } else {
+      try { localStorage.setItem('macrotrack_custom_foods_guest', JSON.stringify(next)) }
+      catch { setNutritionSource('Não foi possível salvar neste dispositivo.'); return }
+    }
+    setCustomFoods(next)
+    setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat('')
+    setNutritionSource('Alimento salvo na sua biblioteca. Ele poderá ser reutilizado em outros dias.')
+  }
+
+
     setGrams(value); const amount = Number(value); setPortion(value ? value + ' g' : '')
     if (!selectedFood || !Number.isFinite(amount) || amount < 0) return
     setCalories(String(Math.round(selectedFood.energy_kcal * amount / 100 * 10) / 10))
@@ -219,7 +277,7 @@ function App() {
 
   function resetForm() {
     setName(''); setPortion(''); setCalories('150'); setProtein('10'); setCarbs('18'); setFat('4')
-    setPending(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource('')
+    setPending(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat('')
   }
 
   function addFood() {
@@ -381,6 +439,23 @@ function App() {
               <div className="catalog-results">{catalogLoading && <small>Carregando base de alimentos...</small>}
                 {foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).slice(0, 8).map(food => <button type="button" key={food.id} onClick={() => void selectCatalogFood(food.id)}><strong>{food.description}</strong><small>{food.category}</small></button>)}
                 {!catalogLoading && foodSearch && foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).length === 0 && <small>Nenhum alimento encontrado.</small>}
+              </div>
+              <div className="custom-food-library">
+                <strong>Meus alimentos</strong>
+                <small>Alimentos cadastrados por você, salvos para reutilizar.</small>
+                {customFoods.length > 0 ? <div className="catalog-results">{customFoods.filter(food => food.name.toLowerCase().includes(foodSearch.toLowerCase())).map(food => <button type="button" key={food.id} onClick={() => selectCustomFood(food)}><strong>{food.name}</strong><small>{decimal(food.calories)} kcal · P {decimal(food.protein)} g · C {decimal(food.carbs)} g · G {decimal(food.fat)} g por 100 g</small></button>)}</div> : <small>Você ainda não cadastrou alimentos próprios.</small>}
+                <div className="custom-food-form">
+                  <strong>Cadastrar novo alimento</strong>
+                  <label>Nome<input value={customFoodName} onChange={event => setCustomFoodName(event.target.value)} placeholder="Ex.: Proteína texturizada de soja" /></label>
+                  <small>Informe os valores do rótulo ou da sua referência para 100 g.</small>
+                  <div className="field-row four-fields">
+                    <label>Calorias<input type="number" min="0" step="0.1" value={customFoodCalories} onChange={event => setCustomFoodCalories(event.target.value)} placeholder="kcal" /></label>
+                    <label>Proteínas<input type="number" min="0" step="0.1" value={customFoodProtein} onChange={event => setCustomFoodProtein(event.target.value)} placeholder="g" /></label>
+                    <label>Carboidratos<input type="number" min="0" step="0.1" value={customFoodCarbs} onChange={event => setCustomFoodCarbs(event.target.value)} placeholder="g" /></label>
+                    <label>Gorduras<input type="number" min="0" step="0.1" value={customFoodFat} onChange={event => setCustomFoodFat(event.target.value)} placeholder="g" /></label>
+                  </div>
+                  <button type="button" className="secondary-button" onClick={() => void saveCustomFood()} disabled={!customFoodName.trim() || customFoodCalories.trim() === ''}>Salvar na minha biblioteca</button>
+                </div>
               </div>
               {nutritionSource && <div className="notice">{nutritionSource}</div>}
             </div>}
