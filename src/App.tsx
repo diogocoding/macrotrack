@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Activity, Apple, ArrowDown, ArrowUpRight, AudioLines, Camera, Check,
   ChevronDown, CircleHelp, Flame, Leaf, Moon, Plus, Search, Settings2,
@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { initialEntries, goals, mealTypes } from './data'
 import type { FoodEntry, MealType } from './types'
+import { loadEntries, saveEntries } from './storage'
 
 type InputMode = 'manual' | 'search' | 'audio' | 'photo'
 type SaveMode = 'confirm' | 'automatic'
@@ -14,7 +15,9 @@ const number = (value: number) => Math.round(value).toLocaleString('pt-BR')
 const decimal = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
 
 function App() {
-  const [entries, setEntries] = useState<FoodEntry[]>(initialEntries)
+  const [entries, setEntries] = useState<FoodEntry[]>([])
+  const [storageReady, setStorageReady] = useState(false)
+  const [storageAvailable, setStorageAvailable] = useState(true)
   const [dark, setDark] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [inputMode, setInputMode] = useState<InputMode>('manual')
@@ -28,6 +31,44 @@ function App() {
   const [carbs, setCarbs] = useState('18')
   const [fat, setFat] = useState('4')
   const [query, setQuery] = useState('')
+
+
+  useEffect(() => {
+    let active = true
+    async function restoreEntries() {
+      try {
+        const savedEntries = await loadEntries()
+        if (!active) return
+        if (savedEntries === null) {
+          setEntries(initialEntries)
+          await saveEntries(initialEntries)
+        } else {
+          setEntries(savedEntries)
+        }
+        if (active) setStorageAvailable(true)
+      } catch (error) {
+        console.error('Erro ao recuperar o diário local:', error)
+        if (active) {
+          setEntries(initialEntries)
+          setStorageAvailable(false)
+        }
+      } finally {
+        if (active) setStorageReady(true)
+      }
+    }
+    void restoreEntries()
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!storageReady || !storageAvailable) return
+    let active = true
+    saveEntries(entries).catch(error => {
+      console.error('Erro ao persistir o diário local:', error)
+      if (active) setStorageAvailable(false)
+    })
+    return () => { active = false }
+  }, [entries, storageReady, storageAvailable])
 
   const totals = useMemo(() => entries.reduce((sum, item) => ({
     calories: sum.calories + item.calories,
@@ -132,7 +173,7 @@ function App() {
           })}
           <div className="diary-total"><span>Total do dia</span><strong>{number(totals.calories)} kcal</strong></div>
         </section>
-        <footer className="footer-note">Os dados exibidos inicialmente são demonstrativos. Confira as informações nutricionais antes de tomar decisões alimentares.</footer>
+        <footer className="footer-note">{!storageReady ? "Carregando seu diário..." : storageAvailable ? "Seus registros são salvos neste dispositivo e continuam disponíveis offline." : "Não foi possível acessar o armazenamento local. Seus registros podem não ser mantidos após fechar o app."} Os dados nutricionais iniciais são demonstrativos. Confira as informações antes de tomar decisões alimentares.</footer>
       </main>
 
       {modalOpen && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setModalOpen(false); resetForm() } }}>
