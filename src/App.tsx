@@ -383,7 +383,7 @@ function App() {
                 {!catalogLoading && foodSearch && foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).length === 0 && <small>Nenhum alimento encontrado.</small>}
               </div>
               {nutritionSource && <div className="notice">{nutritionSource}</div>}
-            </div>
+            </div>}
             <label>Nome do alimento<input value={name} onChange={event => setName(event.target.value)} placeholder="Ex.: Peito de frango grelhado" autoFocus /></label>
             <div className="field-row"><label>{selectedFood ? 'Quantidade (gramas)' : 'Quantidade / porção'}<input value={selectedFood ? grams : portion} onChange={event => selectedFood ? updateGrams(event.target.value) : setPortion(event.target.value)} placeholder="Ex.: 120 g" /></label><label>Refeição<select value={meal} onChange={event => setMeal(event.target.value as MealType)}>{mealTypes.map(item => <option key={item}>{item}</option>)}</select></label></div>
             {selectedFood && <div className="notice">Valores estimados a partir da TACO, referência de 100 g, recalculados para a quantidade informada. Os campos abaixo continuam editáveis.</div>}<div className="nutrition-label">INFORMAÇÕES NUTRICIONAIS, EDITE SE NECESSÁRIO</div>
