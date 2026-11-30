@@ -7,6 +7,8 @@ import {
 import { initialEntries, goals, mealTypes } from './data'
 import type { FoodEntry, MealType } from './types'
 import { loadEntries, saveEntries } from './storage'
+import { supabase, isSupabaseConfigured } from './lib/supabase'
+import type { User } from '@supabase/supabase-js'
 
 type InputMode = 'manual' | 'search' | 'audio' | 'photo'
 type SaveMode = 'confirm' | 'automatic'
@@ -18,6 +20,15 @@ function App() {
   const [entries, setEntries] = useState<FoodEntry[]>([])
   const [storageReady, setStorageReady] = useState(false)
   const [storageAvailable, setStorageAvailable] = useState(true)
+  const [user, setUser] = useState<User | null>(null)
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authMessage, setAuthMessage] = useState('')
+  const [cloudStatus, setCloudStatus] = useState('Entre na sua conta para ativar a sincronização.')
+  const [syncUserId, setSyncUserId] = useState<string | null>(null)
+  const [syncAttempt, setSyncAttempt] = useState(0)
   const [dark, setDark] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [inputMode, setInputMode] = useState<InputMode>('manual')
@@ -34,41 +45,88 @@ function App() {
 
 
   useEffect(() => {
+    if (!supabase) return
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (error) setAuthMessage(error.message)
+      setUser(data.session?.user ?? null)
+    })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null)
+      setAuthMessage('')
+    })
+    return () => subscription.unsubscribe()
+  }, [])
+
+  const storageKey = user ? 'user:' + user.id : 'guest'
+
+  useEffect(() => {
     let active = true
+    setStorageReady(false)
     async function restoreEntries() {
       try {
-        const savedEntries = await loadEntries()
+        const saved = await loadEntries(storageKey)
         if (!active) return
-        if (savedEntries === null) {
-          setEntries(initialEntries)
-          await saveEntries(initialEntries)
-        } else {
-          setEntries(savedEntries)
-        }
-        if (active) setStorageAvailable(true)
+        setEntries(saved ?? [])
+        setStorageAvailable(true)
       } catch (error) {
         console.error('Erro ao recuperar o diário local:', error)
-        if (active) {
-          setEntries(initialEntries)
-          setStorageAvailable(false)
-        }
-      } finally {
-        if (active) setStorageReady(true)
-      }
+        if (active) { setEntries([]); setStorageAvailable(false) }
+      } finally { if (active) setStorageReady(true) }
     }
     void restoreEntries()
     return () => { active = false }
-  }, [])
+  }, [storageKey])
 
   useEffect(() => {
     if (!storageReady || !storageAvailable) return
     let active = true
-    saveEntries(entries).catch(error => {
+    saveEntries(entries, storageKey).catch(error => {
       console.error('Erro ao persistir o diário local:', error)
       if (active) setStorageAvailable(false)
     })
     return () => { active = false }
-  }, [entries, storageReady, storageAvailable])
+  }, [entries, storageKey, storageReady, storageAvailable])
+
+  useEffect(() => {
+    if (!user || !storageReady || !storageAvailable || !supabase) { setSyncUserId(null); return }
+    let active = true
+    setSyncUserId(null)
+    setCloudStatus('Conectando ao diário na nuvem...')
+    async function hydrate() {
+      try {
+        const service = await import('./services/foodEntries')
+        const cloud = await service.fetchCloudEntries()
+        const local = await loadEntries('user:' + user.id) ?? []
+        if (!active) return
+        const merged = new Map<string, FoodEntry>()
+        cloud.forEach(item => merged.set(item.id, item))
+        local.forEach(item => merged.set(item.id, item))
+        const combined = Array.from(merged.values())
+        setEntries(combined)
+        await saveEntries(combined, 'user:' + user.id)
+        await service.syncCloudEntries(combined)
+        if (!active) return
+        setSyncUserId(user.id)
+        setCloudStatus('Sincronizado com a nuvem.')
+      } catch (error) {
+        console.error('Erro ao sincronizar com Supabase:', error)
+        if (active) setCloudStatus(error instanceof Error ? error.message : 'Não foi possível sincronizar com a nuvem.')
+      }
+    }
+    void hydrate()
+    return () => { active = false }
+  }, [user?.id, storageReady, storageAvailable, syncAttempt])
+
+  useEffect(() => {
+    if (!user || syncUserId !== user.id || !supabase) return
+    let active = true
+    const timer = window.setTimeout(() => {
+      void import('./services/foodEntries').then(({ syncCloudEntries }) => syncCloudEntries(entries))
+        .then(() => { if (active) setCloudStatus('Sincronizado com a nuvem.') })
+        .catch(error => { if (active) setCloudStatus(error instanceof Error ? error.message : 'Falha ao sincronizar.') })
+    }, 500)
+    return () => { active = false; window.clearTimeout(timer) }
+  }, [entries, user?.id, syncUserId])
 
   const totals = useMemo(() => entries.reduce((sum, item) => ({
     calories: sum.calories + item.calories,
@@ -103,6 +161,34 @@ function App() {
 
   function removeFood(id: string) {
     setEntries(current => current.filter(item => item.id !== id))
+    if (user) void import('./services/foodEntries').then(({ deleteCloudEntry }) => deleteCloudEntry(id))
+      .then(() => setCloudStatus('Sincronizado com a nuvem.'))
+      .catch(error => setCloudStatus(error instanceof Error ? error.message : 'Falha ao excluir na nuvem.'))
+  }
+
+  async function submitAuth(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase) return
+    setAuthBusy(true); setAuthMessage('')
+    try {
+      if (authMode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password })
+        if (error) throw error
+        setAuthMessage(data.session ? 'Conta criada e acesso iniciado.' : 'Cadastro recebido. Confira seu e-mail para confirmar a conta e depois entre.')
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+        if (error) throw error
+        setAuthMessage('Login realizado.')
+      }
+    } catch (error) { setAuthMessage(error instanceof Error ? error.message : 'Não foi possível autenticar.') }
+    finally { setAuthBusy(false) }
+  }
+
+  async function signOut() {
+    if (!supabase) return
+    const { error } = await supabase.auth.signOut()
+    if (error) setAuthMessage(error.message)
+    else { setSyncUserId(null); setCloudStatus('Você saiu. Os dados desta conta permanecem separados.') }
   }
 
   const visibleEntries = entries.filter(item => item.name.toLowerCase().includes(query.toLowerCase()))
@@ -135,6 +221,18 @@ function App() {
           </div>
         </header>
 
+        <section className="account-panel card">
+          {user ? <div className="account-row"><div><strong>Conta conectada</strong><small>{user.email} · {cloudStatus}</small></div><div className="account-actions"><button className="secondary-button" onClick={() => setSyncAttempt(value => value + 1)}>Sincronizar agora</button><button className="secondary-button" onClick={signOut}>Sair</button></div></div> : <div className="account-content">
+            <div><strong>Sincronize seus dados com segurança</strong><p>Entre ou crie uma conta para manter seu diário disponível em outros dispositivos.</p></div>
+            {isSupabaseConfigured && <form className="auth-form" onSubmit={submitAuth}>
+              <input type="email" autoComplete="email" required placeholder="Seu e-mail" value={email} onChange={event => setEmail(event.target.value)} />
+              <input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} minLength={6} required placeholder="Senha, mínimo de 6 caracteres" value={password} onChange={event => setPassword(event.target.value)} />
+              <button className="primary-button" disabled={authBusy}>{authBusy ? 'Aguarde...' : authMode === 'login' ? 'Entrar' : 'Criar conta'}</button>
+              <button type="button" className="text-button" onClick={() => { setAuthMode(authMode === 'login' ? 'signup' : 'login'); setAuthMessage('') }}>{authMode === 'login' ? 'Ainda não tem conta? Cadastre-se' : 'Já tem conta? Entrar'}</button>
+            </form>}
+          </div>}
+          {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
+        </section>
         <section className="welcome">
           <div><div className="eyebrow">SEU RESUMO DIÁRIO</div><h1>Seu dia, <span>em equilíbrio.</span></h1><p>Acompanhe sua alimentação e mantenha o foco nos seus objetivos.</p></div>
           <div className="streak"><span className="streak-icon"><Flame size={19} /></span><div><strong>3 dias</strong><small>de consistência</small></div></div>
@@ -173,7 +271,7 @@ function App() {
           })}
           <div className="diary-total"><span>Total do dia</span><strong>{number(totals.calories)} kcal</strong></div>
         </section>
-        <footer className="footer-note">{!storageReady ? "Carregando seu diário..." : storageAvailable ? "Seus registros são salvos neste dispositivo e continuam disponíveis offline." : "Não foi possível acessar o armazenamento local. Seus registros podem não ser mantidos após fechar o app."} Os dados nutricionais iniciais são demonstrativos. Confira as informações antes de tomar decisões alimentares.</footer>
+        <footer className="footer-note">{!storageReady ? "Carregando seu diário..." : storageAvailable ? user ? cloudStatus + " Seus registros também ficam disponíveis offline neste dispositivo." : "Seus registros são salvos neste dispositivo e continuam disponíveis offline. Entre para ativar a sincronização na nuvem." : "Não foi possível acessar o armazenamento local. Seus registros podem não ser mantidos após fechar o app."} Confira as informações nutricionais antes de tomar decisões alimentares.</footer>
       </main>
 
       {modalOpen && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setModalOpen(false); resetForm() } }}>
