@@ -13,7 +13,8 @@ import type { User } from '@supabase/supabase-js'
 
 type InputMode = 'manual' | 'search' | 'audio' | 'photo'
 type SaveMode = 'confirm' | 'automatic'
-type CustomFood = { id: string; name: string; calories: number; protein: number; carbs: number; fat: number }\ntype AiFoodDraft = { name: string; grams: number; calories: number; protein: number; carbs: number; fat: number }
+type CustomFood = { id: string; name: string; calories: number; protein: number; carbs: number; fat: number }
+type AiFoodDraft = { name: string; grams: number; calories: number; protein: number; carbs: number; fat: number }
 
 const number = (value: number) => Math.round(value).toLocaleString('pt-BR')
 const decimal = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
@@ -59,7 +60,14 @@ function App() {
   const [customFoodFat, setCustomFoodFat] = useState('')
   const [grams, setGrams] = useState('100')
   const [nutritionSource, setNutritionSource] = useState('')
-  const [catalogLoading, setCatalogLoading] = useState(false)\n  const [aiItems, setAiItems] = useState<AiFoodDraft[]>([])\n  const [aiBusy, setAiBusy] = useState(false)\n  const [aiError, setAiError] = useState('')\n  const [aiTranscript, setAiTranscript] = useState('')\n  const [isRecording, setIsRecording] = useState(false)\n  const mediaRecorderRef = useRef<MediaRecorder | null>(null)\n  const audioChunksRef = useRef<Blob[]>([])
+  const [catalogLoading, setCatalogLoading] = useState(false)
+  const [aiItems, setAiItems] = useState<AiFoodDraft[]>([])
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState('')
+  const [aiTranscript, setAiTranscript] = useState('')
+  const [isRecording, setIsRecording] = useState(false)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
 
 
   useEffect(() => {
@@ -265,7 +273,75 @@ function App() {
     setMacroGoals(next); setGoalDraft(next); setProfileOpen(false); setAuthMessage('Metas atualizadas.')
   }
 
-  async function analyzeMedia(file: File, kind: 'audio' | 'photo') {\n    setAiError(''); setAiTranscript(''); setAiItems([])\n    if (!user || !supabase) { setAiError('Entre na sua conta para usar a análise por IA.'); return }\n    if (file.size > 4 * 1024 * 1024) { setAiError('O arquivo deve ter no máximo 4 MB.'); return }\n    setAiBusy(true)\n    try {\n      const { data, error } = await supabase.auth.getSession()\n      if (error || !data.session?.access_token) throw new Error('Sua sessão expirou. Entre novamente na sua conta.')\n      const body = new FormData()\n      body.append('file', file)\n      body.append('kind', kind)\n      const response = await fetch('/api/meal-analysis', { method: 'POST', headers: { Authorization: 'Bearer ' + data.session.access_token }, body })\n      const result = await response.json()\n      if (!response.ok) throw new Error(result.error || 'Não foi possível analisar o arquivo.')\n      const items = Array.isArray(result.items) ? result.items as AiFoodDraft[] : []\n      if (!items.length) throw new Error('Nenhum alimento foi identificado. Tente outro arquivo ou descreva a refeição.')\n      setAiTranscript(typeof result.transcript === 'string' ? result.transcript : '')\n      if (saveMode === 'automatic') {\n        setEntries(current => [...current, ...items.map(item => ({ id: crypto.randomUUID(), name: item.name, portion: item.grams + ' g (estimado)', calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, meal }))])\n        setModalOpen(false); resetForm()\n      } else setAiItems(items)\n    } catch (error) { setAiError(error instanceof Error ? error.message : 'Falha ao analisar o arquivo.') }\n    finally { setAiBusy(false) }\n  }\n\n  async function startAudioRecording() {\n    setAiError(''); setAiTranscript(''); setAiItems([])\n    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setAiError('Seu navegador não permite gravar áudio. Use a opção de enviar um arquivo.'); return }\n    try {\n      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })\n      const recorder = new MediaRecorder(stream)\n      audioChunksRef.current = []\n      recorder.ondataavailable = event => { if (event.data.size) audioChunksRef.current.push(event.data) }\n      recorder.onerror = () => { stream.getTracks().forEach(track => track.stop()); setIsRecording(false); setAiError('Não foi possível gravar o áudio.') }\n      recorder.onstop = () => {\n        stream.getTracks().forEach(track => track.stop())\n        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' })\n        const extension = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm'\n        if (blob.size) void analyzeMedia(new File([blob], 'refeicao.' + extension, { type: blob.type }), 'audio')\n        else setAiError('A gravação ficou vazia. Tente novamente.')\n      }\n      mediaRecorderRef.current = recorder\n      recorder.start()\n      setIsRecording(true)\n    } catch { setAiError('Não foi possível acessar o microfone. Verifique a permissão do navegador.') }\n  }\n\n  function stopAudioRecording() {\n    if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop()\n    setIsRecording(false)\n  }\n\n  function updateAiItem(index: number, field: keyof AiFoodDraft, value: string) {\n    setAiItems(current => current.map((item, itemIndex) => {\n      if (itemIndex !== index) return item\n      const updated = { ...item }\n      if (field === 'name') updated.name = value\n      else updated[field] = Number(value)\n      return updated\n    }))\n  }\n\n  function confirmAiItems() {\n    if (!aiItems.length) return\n    setEntries(current => [...current, ...aiItems.map(item => ({ id: crypto.randomUUID(), name: item.name.trim(), portion: item.grams + ' g (estimado)', calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, meal }))])\n    setAiItems([]); setModalOpen(false); resetForm()\n  }\n\n  function resetForm() {
+  async function analyzeMedia(file: File, kind: 'audio' | 'photo') {
+    setAiError(''); setAiTranscript(''); setAiItems([])
+    if (!user || !supabase) { setAiError('Entre na sua conta para usar a análise por IA.'); return }
+    if (file.size > 4 * 1024 * 1024) { setAiError('O arquivo deve ter no máximo 4 MB.'); return }
+    setAiBusy(true)
+    try {
+      const { data, error } = await supabase.auth.getSession()
+      if (error || !data.session?.access_token) throw new Error('Sua sessão expirou. Entre novamente na sua conta.')
+      const body = new FormData()
+      body.append('file', file)
+      body.append('kind', kind)
+      const response = await fetch('/api/meal-analysis', { method: 'POST', headers: { Authorization: 'Bearer ' + data.session.access_token }, body })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Não foi possível analisar o arquivo.')
+      const items = Array.isArray(result.items) ? result.items as AiFoodDraft[] : []
+      if (!items.length) throw new Error('Nenhum alimento foi identificado. Tente outro arquivo ou descreva a refeição.')
+      setAiTranscript(typeof result.transcript === 'string' ? result.transcript : '')
+      if (saveMode === 'automatic') {
+        setEntries(current => [...current, ...items.map(item => ({ id: crypto.randomUUID(), name: item.name, portion: item.grams + ' g (estimado)', calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, meal }))])
+        setModalOpen(false); resetForm()
+      } else setAiItems(items)
+    } catch (error) { setAiError(error instanceof Error ? error.message : 'Falha ao analisar o arquivo.') }
+    finally { setAiBusy(false) }
+  }
+
+  async function startAudioRecording() {
+    setAiError(''); setAiTranscript(''); setAiItems([])
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setAiError('Seu navegador não permite gravar áudio. Use a opção de enviar um arquivo.'); return }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      audioChunksRef.current = []
+      recorder.ondataavailable = event => { if (event.data.size) audioChunksRef.current.push(event.data) }
+      recorder.onerror = () => { stream.getTracks().forEach(track => track.stop()); setIsRecording(false); setAiError('Não foi possível gravar o áudio.') }
+      recorder.onstop = () => {
+        stream.getTracks().forEach(track => track.stop())
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+        const extension = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm'
+        if (blob.size) void analyzeMedia(new File([blob], 'refeicao.' + extension, { type: blob.type }), 'audio')
+        else setAiError('A gravação ficou vazia. Tente novamente.')
+      }
+      mediaRecorderRef.current = recorder
+      recorder.start()
+      setIsRecording(true)
+    } catch { setAiError('Não foi possível acessar o microfone. Verifique a permissão do navegador.') }
+  }
+
+  function stopAudioRecording() {
+    if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop()
+    setIsRecording(false)
+  }
+
+  function updateAiItem(index: number, field: keyof AiFoodDraft, value: string) {
+    setAiItems(current => current.map((item, itemIndex) => {
+      if (itemIndex !== index) return item
+      const updated = { ...item }
+      if (field === 'name') updated.name = value
+      else updated[field] = Number(value)
+      return updated
+    }))
+  }
+
+  function confirmAiItems() {
+    if (!aiItems.length) return
+    setEntries(current => [...current, ...aiItems.map(item => ({ id: crypto.randomUUID(), name: item.name.trim(), portion: item.grams + ' g (estimado)', calories: item.calories, protein: item.protein, carbs: item.carbs, fat: item.fat, meal }))])
+    setAiItems([]); setModalOpen(false); resetForm()
+  }
+
+  function resetForm() {
     setName(''); setPortion(''); setCalories('150'); setProtein('10'); setCarbs('18'); setFat('4')
     setPending(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setAiItems([]); setAiError(''); setAiTranscript('')
   }
