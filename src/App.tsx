@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   Activity, Apple, ArrowDown, ArrowUpRight, AudioLines, Camera, Check,
-  ChevronDown, CircleHelp, Flame, Leaf, Menu, Moon, Plus, Search, Settings2,
+  ChevronDown, CircleHelp, Flame, Leaf, Moon, Plus, Search, Settings2,
   Sun, Target, Trash2, Utensils, X
 } from 'lucide-react'
 import { initialEntries, goals, mealTypes } from './data'
