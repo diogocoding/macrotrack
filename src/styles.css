@@ -122,3 +122,14 @@ button{cursor:pointer}
 .account-actions{display:flex;gap:7px}
 .account-actions .secondary-button{padding:8px 10px;font-size:10px}
 @media(max-width:760px){.account-content,.account-row{align-items:stretch;flex-direction:column}.auth-form{display:grid;grid-template-columns:1fr}.auth-form input{width:100%}.account-actions{width:100%}.account-actions button{flex:1}}
+
+.catalog-panel{display:grid;gap:9px;padding:11px;background:var(--panel-2);border:1px solid var(--border);border-radius:9px}
+.catalog-panel>label{display:grid;gap:6px;color:var(--muted);font-size:10px;font-weight:600}
+.catalog-panel input{width:100%;background:var(--input);border:1px solid var(--border);border-radius:7px;padding:10px;color:var(--text);font-size:12px}
+.catalog-results{display:grid;gap:5px;max-height:180px;overflow:auto}
+.catalog-results button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:8px 10px;text-align:left;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--text)}
+.catalog-results button:hover{border-color:var(--accent)}
+.catalog-results button strong{font-size:11px}.catalog-results button small,.catalog-results>small{font-size:9px;color:var(--muted)}
+.profile-description{color:var(--muted);font-size:11px;line-height:1.5;margin:-5px 0 18px}
+.goal-fields{grid-template-columns:1fr 1fr}
+@media(max-width:480px){.goal-fields{grid-template-columns:1fr}}
