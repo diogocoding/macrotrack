@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
 import {
   Activity, Apple, ArrowDown, ArrowUpRight, AudioLines, Camera, Check,
   ChevronDown, CircleHelp, Flame, Leaf, Moon, Plus, Search, Settings2,
@@ -19,6 +20,7 @@ const decimal = (value: number) => value.toLocaleString('pt-BR', { maximumFracti
 function App() {
   const [entries, setEntries] = useState<FoodEntry[]>([])
   const [storageReady, setStorageReady] = useState(false)
+  const [loadedStorageKey, setLoadedStorageKey] = useState('')
   const [storageAvailable, setStorageAvailable] = useState(true)
   const [user, setUser] = useState<User | null>(null)
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login')
@@ -67,10 +69,11 @@ function App() {
         const saved = await loadEntries(storageKey)
         if (!active) return
         setEntries(saved ?? [])
+        setLoadedStorageKey(storageKey)
         setStorageAvailable(true)
       } catch (error) {
         console.error('Erro ao recuperar o diário local:', error)
-        if (active) { setEntries([]); setStorageAvailable(false) }
+        if (active) { setEntries([]); setLoadedStorageKey(storageKey); setStorageAvailable(false) }
       } finally { if (active) setStorageReady(true) }
     }
     void restoreEntries()
@@ -78,17 +81,17 @@ function App() {
   }, [storageKey])
 
   useEffect(() => {
-    if (!storageReady || !storageAvailable) return
+    if (!storageReady || !storageAvailable || loadedStorageKey !== storageKey) return
     let active = true
     saveEntries(entries, storageKey).catch(error => {
       console.error('Erro ao persistir o diário local:', error)
       if (active) setStorageAvailable(false)
     })
     return () => { active = false }
-  }, [entries, storageKey, storageReady, storageAvailable])
+  }, [entries, storageKey, storageReady, storageAvailable, loadedStorageKey])
 
   useEffect(() => {
-    if (!user || !storageReady || !storageAvailable || !supabase) { setSyncUserId(null); return }
+    if (!user || !storageReady || loadedStorageKey !== storageKey || !storageAvailable || !supabase) { setSyncUserId(null); return }
     let active = true
     setSyncUserId(null)
     setCloudStatus('Conectando ao diário na nuvem...')
@@ -115,7 +118,7 @@ function App() {
     }
     void hydrate()
     return () => { active = false }
-  }, [user?.id, storageReady, storageAvailable, syncAttempt])
+  }, [user?.id, storageKey, loadedStorageKey, storageReady, storageAvailable, syncAttempt])
 
   useEffect(() => {
     if (!user || syncUserId !== user.id || !supabase) return
@@ -166,7 +169,7 @@ function App() {
       .catch(error => setCloudStatus(error instanceof Error ? error.message : 'Falha ao excluir na nuvem.'))
   }
 
-  async function submitAuth(event: React.FormEvent<HTMLFormElement>) {
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase) return
     setAuthBusy(true); setAuthMessage('')
