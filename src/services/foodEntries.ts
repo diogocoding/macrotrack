@@ -31,31 +31,35 @@ export async function fetchCloudEntries(): Promise<FoodEntry[]> {
   }))
 }
 
+// Upsert only: never delete the complete cloud diary during synchronization.
+// Deletions are sent explicitly through deleteCloudEntry.
 export async function syncCloudEntries(entries: FoodEntry[]): Promise<void> {
+  if (entries.length === 0) return
   const client = requireSupabase()
   const { data: { user }, error: userError } = await client.auth.getUser()
   if (userError) throw userError
   if (!user) throw new Error('Entre na sua conta para sincronizar o diário.')
-
-  const { error: deleteError } = await client
-    .from('food_entries')
-    .delete()
-    .eq('user_id', user.id)
-  if (deleteError) throw deleteError
-
-  if (entries.length === 0) return
 
   const rows = entries.map(entry => ({
     ...entry,
     user_id: user.id,
     updated_at: new Date().toISOString(),
   }))
-  const { error } = await client.from('food_entries').insert(rows)
+  const { error } = await client
+    .from('food_entries')
+    .upsert(rows, { onConflict: 'id' })
   if (error) throw error
 }
 
 export async function deleteCloudEntry(id: string): Promise<void> {
   const client = requireSupabase()
-  const { error } = await client.from('food_entries').delete().eq('id', id)
+  const { data: { user }, error: userError } = await client.auth.getUser()
+  if (userError) throw userError
+  if (!user) throw new Error('Entre na sua conta para sincronizar o diário.')
+  const { error } = await client
+    .from('food_entries')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', user.id)
   if (error) throw error
 }
