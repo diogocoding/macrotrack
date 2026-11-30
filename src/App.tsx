@@ -331,11 +331,6 @@ function App() {
     setPending(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setAiTranscript(''); setPhotoName('')
   }
 
- {
-    setName(''); setPortion(''); setCalories('150'); setProtein('10'); setCarbs('18'); setFat('4')
-    setPending(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setAiTranscript(''); setPhotoName('')
-  }
-
   function addFood() {
     if (!name.trim()) return
     const item: FoodEntry = {
