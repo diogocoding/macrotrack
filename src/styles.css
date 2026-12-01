@@ -317,3 +317,14 @@ button{cursor:pointer}
 .undated-entry-row .secondary-button{padding:7px 9px;font-size:10px}
 .undated-entry-row .secondary-button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:600px){.undated-entry-row{align-items:flex-start;flex-direction:column}.undated-entry-row>div{width:100%}.undated-entry-row input{flex:1}}
+
+
+/* Edição e exclusão seguras do histórico de atividades */
+.activity-form-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.activity-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.activity-action-button{display:grid;place-items:center;width:29px;height:29px;border:1px solid var(--border);border-radius:7px;background:var(--panel-2);color:var(--muted);cursor:pointer}
+.activity-action-button:hover{border-color:var(--accent);color:var(--accent)}
+.activity-action-button.danger:hover{border-color:#b65b5b;color:#e17b7b}
+.activity-action-button:disabled{opacity:.4;cursor:not-allowed}
+.activity-form-actions .primary-button{margin:0}
+@media(max-width:600px){.activity-item{flex-wrap:wrap}.activity-actions{margin-left:auto}}
