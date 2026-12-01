@@ -97,6 +97,8 @@ function App() {
   const [activityDistance, setActivityDistance] = useState('')
   const [activityMessage, setActivityMessage] = useState('')
   const [activityBusy, setActivityBusy] = useState(false)
+  const [hevySyncBusy, setHevySyncBusy] = useState(false)
+  const [hevySyncMessage, setHevySyncMessage] = useState('')
   const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
 
 
@@ -436,6 +438,30 @@ function App() {
     setModalOpen(false); resetForm()
   }
 
+  async function syncHevy() {
+    if (!user) {
+      setHevySyncMessage('Entre na sua conta MacroTrack antes de sincronizar.')
+      return
+    }
+    setHevySyncBusy(true)
+    setHevySyncMessage('')
+    try {
+      const service = await import('./services/integrations')
+      const result = await service.syncHevyWorkouts()
+      const [savedActivities, connections] = await Promise.all([
+        service.fetchActivityEntries(),
+        service.fetchIntegrationConnections(),
+      ])
+      setActivities(savedActivities)
+      setIntegrationConnections(connections)
+      setHevySyncMessage(result.message + (result.truncated ? ' Foram importados os 100 treinos mais recentes. Sincronize novamente após revisar o histórico.' : ''))
+    } catch (error) {
+      setHevySyncMessage(error instanceof Error ? error.message : 'Não foi possível sincronizar com o Hevy.')
+    } finally {
+      setHevySyncBusy(false)
+    }
+  }
+
   async function addActivity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const minutes = Number(activityDuration)
@@ -637,10 +663,11 @@ function App() {
               {[{ id: 'hevy', name: 'Hevy', detail: 'Treinos e exercícios', icon: <Dumbbell size={18} /> }, { id: 'wellhub', name: 'Wellhub', detail: 'Check-ins e atividades', icon: <Activity size={18} /> }, { id: 'health_connect', name: 'Health Connect', detail: 'Dados de saúde Android', icon: <Watch size={18} /> }, { id: 'apple_health', name: 'Apple Health', detail: 'Dados de saúde iPhone', icon: <AppleIcon size={18} /> }].map(provider => {
                 const connection = integrationConnections.find(item => item.provider === provider.id)
                 const connected = connection?.status === 'connected'
-                return <div className="integration-item" key={provider.id}><span className="integration-icon">{provider.icon}</span><div><strong>{provider.name}</strong><small>{provider.detail}</small></div><span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Em preparação'}</span></div>
+                return <div className="integration-item" key={provider.id}><span className="integration-icon">{provider.icon}</span><div><strong>{provider.name}</strong><small>{provider.detail}</small></div>{provider.id === 'hevy' ? <span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Aguardando configuração'}</span> : <span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Em preparação'}</span>}{provider.id === 'hevy' && <button className="integration-sync-button" type="button" onClick={() => void syncHevy()} disabled={hevySyncBusy || !user}>{hevySyncBusy ? 'Sincronizando...' : 'Sincronizar'}</button>}</div>
               })}
             </div>
-            <p className="integration-note">As integrações ainda não acessam suas contas. Registre as atividades manualmente por enquanto. Nenhum serviço será marcado como conectado sem autenticação real.</p>
+            {hevySyncMessage && <p className="integration-note" role="status">{hevySyncMessage}</p>}
+            <p className="integration-note">O Hevy usa uma chave privada configurada no servidor. As demais integrações ainda estão em preparação e não acessam suas contas.</p>
           </div>
         </section>
 
