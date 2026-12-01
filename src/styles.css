@@ -330,3 +330,5 @@ button{cursor:pointer}
 .activity-action-button:disabled{opacity:.4;cursor:not-allowed}
 .activity-form-actions .primary-button{margin:0}
 @media(max-width:600px){.activity-item{flex-wrap:wrap}.activity-actions{margin-left:auto}}
+
+.integration-open-link{display:inline-flex;align-items:center;gap:4px;color:var(--accent);font-size:9px;font-weight:700;text-decoration:none;white-space:nowrap}.integration-open-link:hover{text-decoration:underline}
