@@ -41,20 +41,23 @@ export default async function handler(req: Request, res: Response) {
   const allowedEmail = process.env.HEVY_ALLOWED_EMAIL?.trim().toLowerCase()
   const supabaseUrl = process.env.VITE_SUPABASE_URL
   const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY
+  const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY
 
-  if (!hevyApiKey || !allowedEmail || !supabaseUrl || !supabaseAnonKey) {
+  if (!hevyApiKey || !allowedEmail || !supabaseUrl || !supabaseAnonKey || !supabaseSecretKey) {
     return res.status(503).json({
       error: 'Integração Hevy ainda não configurada no ambiente seguro do servidor.',
     })
   }
   if (!token) return res.status(401).json({ error: 'Faça login no MacroTrack.' })
 
-  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  const authClient = createClient(supabaseUrl, supabaseAnonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
+  })
+  const adminClient = createClient(supabaseUrl, supabaseSecretKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
   })
 
-  const { data: authData, error: authError } = await supabase.auth.getUser(token)
+  const { data: authData, error: authError } = await authClient.auth.getUser(token)
   const user = authData.user
   if (authError || !user) return res.status(401).json({ error: 'Sessão inválida. Entre novamente.' })
   if ((user.email ?? '').trim().toLowerCase() !== allowedEmail) {
@@ -119,14 +122,14 @@ export default async function handler(req: Request, res: Response) {
     })
 
     if (rows.length) {
-      const { error: upsertError } = await supabase
+      const { error: upsertError } = await adminClient
         .from('activity_entries')
         .upsert(rows, { onConflict: 'user_id,source,external_id' })
       if (upsertError) throw upsertError
     }
 
     const now = new Date().toISOString()
-    const { error: connectionError } = await supabase
+    const { error: connectionError } = await adminClient
       .from('integration_connections')
       .upsert({
         user_id: user.id,
