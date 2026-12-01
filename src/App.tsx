@@ -1033,7 +1033,7 @@ function App() {
           </article>
         </section>
 
-        <ProteinReminder consumed={totals.protein} goal={macroGoals.protein} user={user} date={selectedDate} isToday={selectedDate === localDateKey(new Date())} />
+        <ProteinReminder consumed={totals.protein} goal={macroGoals.protein} user={user} isToday={selectedDate === localDateKey(new Date())} />
 
         <section className="dashboard-section" aria-labelledby="dashboard-title">
           <div className="dashboard-heading">

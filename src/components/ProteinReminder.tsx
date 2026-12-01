@@ -7,7 +7,6 @@ type Props = {
   consumed: number
   goal: number
   user: User | null
-  date: string
   isToday: boolean
 }
 
