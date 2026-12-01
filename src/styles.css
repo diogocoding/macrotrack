@@ -245,3 +245,13 @@ button{cursor:pointer}
 
 .integration-sync-button{border:1px solid var(--border);background:var(--accent-dark);color:var(--accent);border-radius:7px;padding:7px 9px;font-size:9px;font-weight:700;white-space:nowrap;cursor:pointer}
 .integration-sync-button:disabled{opacity:.45;cursor:not-allowed}
+
+/* Navegação principal por áreas */
+.nav-list .nav-item{width:100%;font:inherit;cursor:pointer}
+.nav-list .nav-item:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.exercise-dashboard{margin:28px 0 18px}
+.exercise-metric-grid .metric-summary{min-height:122px}
+.exercise-metric-grid .metric-summary span,.exercise-metric-grid .metric-summary small{display:block;color:var(--muted);font-size:10px;line-height:1.5}
+.exercise-metric-grid .metric-summary strong{display:block;font:800 25px Manrope,sans-serif;margin:9px 0 3px}
+.exercise-metric-grid .metric-summary strong em{font:500 11px 'DM Sans',sans-serif;color:var(--muted);font-style:normal}
+@media(max-width:600px){.exercise-metric-grid .metric-summary{min-height:105px}}
