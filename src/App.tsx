@@ -670,7 +670,7 @@ function App() {
         </nav>
         <div className="sidebar-bottom">
           <div className="tip-card"><span className="tip-icon"><Leaf size={17} /></span><strong>Pequenos hábitos, grandes resultados.</strong><p>A consistência importa mais que a perfeição.</p></div>
-          <button className="nav-item settings-button"><Settings2 size={18} /> Configurações</button>
+          <button type="button" className="nav-item settings-button" onClick={() => { setGoalDraft(macroGoals); setProfileOpen(true) }}><Settings2 size={18} /> Configurações</button>
           <div className="profile"><div className="avatar">D</div><div><strong>Meu perfil</strong><small>Plano pessoal</small></div><ChevronDown size={16} /></div>
         </div>
       </aside>
