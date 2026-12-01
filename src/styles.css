@@ -302,3 +302,18 @@ button{cursor:pointer}
 .profile-dropdown>button.profile-dropdown-logout{margin-top:4px;border-top:1px solid var(--border);border-radius:0 0 7px 7px;color:var(--muted)}
 .profile-dropdown-guest{padding:9px}
 @media(max-width:760px){.profile-dropdown{top:calc(100% + 10px)}}
+
+
+/* Revisão de registros legados sem data de consumo */
+.undated-entry-notice{display:grid;gap:12px;margin:0 0 16px;padding:13px 14px;border:1px solid var(--border);border-radius:10px;background:var(--panel-2)}
+.undated-entry-notice>div:first-child strong,.undated-entry-notice>div:first-child small{display:block}
+.undated-entry-notice>div:first-child strong{font-size:11px}
+.undated-entry-notice>div:first-child small{margin-top:4px;color:var(--muted);font-size:10px;line-height:1.5}
+.undated-entry-list{display:grid;gap:7px}
+.undated-entry-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:8px;border-top:1px solid var(--border)}
+.undated-entry-row>span{min-width:0;font-size:11px;overflow-wrap:anywhere}
+.undated-entry-row>div{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.undated-entry-row input{width:135px;min-width:0;padding:7px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--text);font:inherit;font-size:10px}
+.undated-entry-row .secondary-button{padding:7px 9px;font-size:10px}
+.undated-entry-row .secondary-button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){.undated-entry-row{align-items:flex-start;flex-direction:column}.undated-entry-row>div{width:100%}.undated-entry-row input{flex:1}}
