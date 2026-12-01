@@ -135,6 +135,18 @@ export default function BodyMetrics({ user }: { user: User | null }) {
     } catch (error) { setGoalMessage(error instanceof Error ? error.message : 'Não foi possível salvar a meta.') }
   }
 
+  async function removeGoal() {
+    try {
+      if (user && supabase) {
+        const { error } = await supabase.auth.updateUser({ data: { macrotrack_weight_goal: null } })
+        if (error) throw error
+      } else localStorage.removeItem(goalKeyFor(null))
+      setGoalDraft('')
+      setWeightGoal('')
+      setGoalMessage('Meta removida.')
+    } catch (error) { setGoalMessage(error instanceof Error ? error.message : 'Não foi possível remover a meta.') }
+  }
+
   async function remove(id: string) {
     if (!window.confirm('Excluir este registro corporal?')) return
     try { await persist(records.filter(item => item.id !== id)); setMessage('Registro excluído.') }
@@ -157,7 +169,7 @@ export default function BodyMetrics({ user }: { user: User | null }) {
 
     <section className="card body-goal-panel">
       <div><strong><Target size={16}/> Meta de peso</strong><small>Defina um objetivo para acompanhar a distância até ele.</small></div>
-      <form onSubmit={saveGoal}><label htmlFor="body-weight-goal">Peso desejado em kg</label><input id="body-weight-goal" type="number" min="1" max="500" step="0.1" value={goalDraft} onChange={event => setGoalDraft(event.target.value)} placeholder="Ex.: 75,0"/><button className="secondary-button" type="submit">Salvar meta</button><button className="text-button" type="button" onClick={() => { setGoalDraft(''); setWeightGoal(''); void saveGoal({ preventDefault: () => undefined } as React.FormEvent<HTMLFormElement>) }}>Remover meta</button></form>
+      <form onSubmit={saveGoal}><label htmlFor="body-weight-goal">Peso desejado em kg</label><input id="body-weight-goal" type="number" min="1" max="500" step="0.1" value={goalDraft} onChange={event => setGoalDraft(event.target.value)} placeholder="Ex.: 75,0"/><button className="secondary-button" type="submit">Salvar meta</button><button className="text-button" type="button" onClick={() => void removeGoal()}>Remover meta</button></form>
       {goalMessage && <small className="activity-message" role="status">{goalMessage}</small>}
     </section>
 
