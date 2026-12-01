@@ -137,7 +137,13 @@ function App() {
   const [cloudStatus, setCloudStatus] = useState('Entre na sua conta para ativar a sincronização.')
   const [syncUserId, setSyncUserId] = useState<string | null>(null)
   const [syncAttempt, setSyncAttempt] = useState(0)
-  const [dark, setDark] = useState(true)
+  const [dark, setDark] = useState(() => {
+    try {
+      return localStorage.getItem('macrotrack_theme') === 'dark'
+    } catch {
+      return false
+    }
+  })
   const [selectedDate, setSelectedDate] = useState(() => localDateKey(new Date()))
   const [legacyDateDrafts, setLegacyDateDrafts] = useState<Record<string, string>>({})
   const [dashboardPeriod, setDashboardPeriod] = useState<'week' | 'month' | 'custom'>('week')
@@ -191,6 +197,13 @@ function App() {
   const [activeTab, setActiveTab] = useState<'food' | 'body'>('food')
   const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('macrotrack_theme', dark ? 'dark' : 'light')
+    } catch {
+      // Mantém a preferência apenas em memória se o armazenamento estiver indisponível.
+    }
+  }, [dark])
 
   useEffect(() => {
     if (!supabase) return
