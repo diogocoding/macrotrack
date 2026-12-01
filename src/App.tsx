@@ -814,7 +814,7 @@ function App() {
               {authMode === 'login' && <button type="button" className="secondary-button" onClick={() => void signInWithPasskey()} disabled={authBusy}>Entrar com biometria</button>}
               <button type="button" className="text-button" onClick={() => { setAuthMode(authMode === 'login' ? 'signup' : 'login'); setAuthMessage('') }}>{authMode === 'login' ? 'Ainda não tem conta? Cadastre-se' : 'Já tem conta? Entrar'}</button>
             </form>}
-          </div>}
+          </div>
           {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
         </section>}
         {activeTab === 'food' ? (
