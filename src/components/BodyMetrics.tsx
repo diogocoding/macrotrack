@@ -1,15 +1,32 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Ruler, Scale, Trash2 } from 'lucide-react'
+import { Activity, Ruler, Scale, Target, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
+import {
+  CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer,
+  Tooltip, XAxis, YAxis,
+} from 'recharts'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 
 type BodyRecord = { id: string; date: string; weight: number; waist: number | null; chest: number | null; hip: number | null; arm: number | null; thigh: number | null; note: string }
+type Period = '30' | '90' | 'all' | 'custom'
+type MeasureKey = 'waist' | 'chest' | 'hip' | 'arm' | 'thigh'
 
 const keyFor = (user: User | null) => user ? 'macrotrack_body_metrics_' + user.id : 'macrotrack_body_metrics_guest'
+const goalKeyFor = (user: User | null) => user ? 'macrotrack_weight_goal_' + user.id : 'macrotrack_weight_goal_guest'
+const todayKey = () => {
+  const now = new Date()
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
+}
+const formatDate = (value: string) => new Date(value + 'T12:00:00').toLocaleDateString('pt-BR')
+const formatNumber = (value: number, digits = 1) => value.toLocaleString('pt-BR', { maximumFractionDigits: digits })
+
+const measureLabels: Record<MeasureKey, string> = {
+  waist: 'Cintura', chest: 'Peito', hip: 'Quadril', arm: 'Braço', thigh: 'Coxa',
+}
 
 export default function BodyMetrics({ user }: { user: User | null }) {
   const [records, setRecords] = useState<BodyRecord[]>([])
-  const [date, setDate] = useState(new Date().toLocaleDateString('en-CA'))
+  const [date, setDate] = useState(todayKey)
   const [weight, setWeight] = useState('')
   const [waist, setWaist] = useState('')
   const [chest, setChest] = useState('')
@@ -18,6 +35,12 @@ export default function BodyMetrics({ user }: { user: User | null }) {
   const [thigh, setThigh] = useState('')
   const [note, setNote] = useState('')
   const [message, setMessage] = useState('')
+  const [period, setPeriod] = useState<Period>('90')
+  const [customStart, setCustomStart] = useState(todayKey)
+  const [customEnd, setCustomEnd] = useState(todayKey)
+  const [weightGoal, setWeightGoal] = useState('')
+  const [goalDraft, setGoalDraft] = useState('')
+  const [goalMessage, setGoalMessage] = useState('')
 
   useEffect(() => {
     let active = true
@@ -25,21 +48,50 @@ export default function BodyMetrics({ user }: { user: User | null }) {
       try {
         if (user && supabase) {
           const saved = user.user_metadata?.macrotrack_body_metrics
-          if (active) setRecords(Array.isArray(saved) ? saved : [])
+          const goal = user.user_metadata?.macrotrack_weight_goal
+          if (active) {
+            setRecords(Array.isArray(saved) ? saved : [])
+            setWeightGoal(typeof goal === 'number' && goal > 0 ? String(goal) : '')
+            setGoalDraft(typeof goal === 'number' && goal > 0 ? String(goal) : '')
+          }
         } else {
           const saved = localStorage.getItem(keyFor(null))
-          if (active) setRecords(saved ? JSON.parse(saved) : [])
+          const goal = localStorage.getItem(goalKeyFor(null))
+          if (active) {
+            setRecords(saved ? JSON.parse(saved) : [])
+            setWeightGoal(goal || '')
+            setGoalDraft(goal || '')
+          }
         }
-      } catch { if (active) setRecords([]) }
+      } catch {
+        if (active) setRecords([])
+      }
     }
     void restore()
     return () => { active = false }
   }, [user?.id])
 
-  const sorted = useMemo(() => [...records].sort((a,b) => a.date.localeCompare(b.date)), [records])
+  const sorted = useMemo(() => [...records].sort((a, b) => a.date.localeCompare(b.date)), [records])
+  const filtered = useMemo(() => {
+    if (period === 'all') return sorted
+    if (period === 'custom') return sorted.filter(item => item.date >= customStart && item.date <= customEnd)
+    const cutoff = new Date()
+    cutoff.setDate(cutoff.getDate() - Number(period))
+    const cutoffKey = [cutoff.getFullYear(), String(cutoff.getMonth() + 1).padStart(2, '0'), String(cutoff.getDate()).padStart(2, '0')].join('-')
+    return sorted.filter(item => item.date >= cutoffKey)
+  }, [sorted, period, customStart, customEnd])
+
   const latest = sorted[sorted.length - 1]
   const previous = sorted.length > 1 ? sorted[sorted.length - 2] : null
   const weightDelta = latest && previous ? latest.weight - previous.weight : null
+  const firstWeight = sorted[0]?.weight
+  const totalDelta = latest && firstWeight !== undefined ? latest.weight - firstWeight : null
+  const firstInPeriod = filtered[0]
+  const lastInPeriod = filtered[filtered.length - 1]
+  const periodDelta = firstInPeriod && lastInPeriod ? lastInPeriod.weight - firstInPeriod.weight : null
+  const periodPercent = periodDelta !== null && firstInPeriod && firstInPeriod.weight > 0 ? (periodDelta / firstInPeriod.weight) * 100 : null
+  const target = Number(weightGoal)
+  const distanceToGoal = latest && Number.isFinite(target) && target > 0 ? latest.weight - target : null
 
   async function persist(next: BodyRecord[]) {
     if (user && supabase) {
@@ -52,7 +104,7 @@ export default function BodyMetrics({ user }: { user: User | null }) {
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const parsedWeight = Number(weight)
-    const values = [waist,chest,hip,arm,thigh].map(value => value.trim() ? Number(value) : null)
+    const values = [waist, chest, hip, arm, thigh].map(value => value.trim() ? Number(value) : null)
     if (!Number.isFinite(parsedWeight) || parsedWeight <= 0 || values.some(value => value !== null && (!Number.isFinite(value) || value <= 0))) {
       setMessage('Informe um peso válido e medidas positivas, quando disponíveis.')
       return
@@ -61,8 +113,26 @@ export default function BodyMetrics({ user }: { user: User | null }) {
     try {
       await persist([...records.filter(item => item.date !== date), record])
       setWeight(''); setWaist(''); setChest(''); setHip(''); setArm(''); setThigh(''); setNote('')
-      setMessage('Medidas salvas.')
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível salvar as medidas.') }
+      setMessage('Medição salva.')
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível salvar a medição.') }
+  }
+
+  async function saveGoal(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const value = goalDraft.trim() ? Number(goalDraft) : null
+    if (value !== null && (!Number.isFinite(value) || value <= 0 || value > 500)) {
+      setGoalMessage('Informe uma meta de peso válida.')
+      return
+    }
+    try {
+      if (user && supabase) {
+        const { error } = await supabase.auth.updateUser({ data: { macrotrack_weight_goal: value } })
+        if (error) throw error
+      } else if (value === null) localStorage.removeItem(goalKeyFor(null))
+      else localStorage.setItem(goalKeyFor(null), String(value))
+      setWeightGoal(value === null ? '' : String(value))
+      setGoalMessage(value === null ? 'Meta removida.' : 'Meta de peso salva.')
+    } catch (error) { setGoalMessage(error instanceof Error ? error.message : 'Não foi possível salvar a meta.') }
   }
 
   async function remove(id: string) {
@@ -71,15 +141,51 @@ export default function BodyMetrics({ user }: { user: User | null }) {
     catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível excluir o registro.') }
   }
 
-  const firstWeight = sorted[0]?.weight
-  const totalDelta = latest && firstWeight ? latest.weight - firstWeight : null
+  const chartData = filtered.map(item => ({ ...item, label: new Date(item.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) }))
+  const measureKeys: MeasureKey[] = ['waist', 'chest', 'hip', 'arm', 'thigh']
+  const deltaIcon = periodDelta === null ? <Activity size={16} /> : periodDelta <= 0 ? <TrendingDown size={16} /> : <TrendingUp size={16} />
+  const deltaLabel = periodDelta === null ? 'Registre mais medições' : (periodDelta > 0 ? '+' : '') + formatNumber(periodDelta) + ' kg'
   return <section className="body-metrics-section">
     <div className="section-heading"><div><div className="eyebrow">ACOMPANHAMENTO PESSOAL</div><h2>Peso e medidas corporais</h2></div><span className="activity-count">{records.length} registros</span></div>
+
     <div className="body-metrics-summary">
-      <article className="card metric-summary"><span>Peso mais recente</span><strong>{latest ? latest.weight.toLocaleString('pt-BR') : '—'} <em>kg</em></strong><small>{latest ? new Date(latest.date + 'T12:00:00').toLocaleDateString('pt-BR') : 'Registre sua primeira medição'}</small></article>
-      <article className="card metric-summary"><span>Variação desde o registro anterior</span><strong>{weightDelta === null ? '—' : (weightDelta > 0 ? '+' : '') + weightDelta.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} <em>kg</em></strong><small>{previous ? 'Comparação entre os dois registros mais recentes' : 'Necessário pelo menos dois registros'}</small></article>
-      <article className="card metric-summary"><span>Variação desde o início</span><strong>{totalDelta === null ? '—' : (totalDelta > 0 ? '+' : '') + totalDelta.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} <em>kg</em></strong><small>{firstWeight ? 'Comparação com o primeiro peso salvo' : 'Seu histórico aparecerá aqui'}</small></article>
+      <article className="card metric-summary"><span>Peso mais recente</span><strong>{latest ? formatNumber(latest.weight, 2) : 'Não informado'} <em>{latest ? 'kg' : ''}</em></strong><small>{latest ? formatDate(latest.date) : 'Registre sua primeira medição'}</small></article>
+      <article className="card metric-summary"><span>Variação no período</span><strong className={periodDelta !== null && periodDelta < 0 ? 'body-positive' : ''}>{deltaLabel}</strong><small>{periodPercent === null ? 'Necessário mais de um registro' : formatNumber(periodPercent, 2) + '% desde o primeiro registro do período'}</small></article>
+      <article className="card metric-summary"><span>Variação desde o início</span><strong>{totalDelta === null ? 'Não informado' : (totalDelta > 0 ? '+' : '') + formatNumber(totalDelta) + ' kg'}</strong><small>{firstWeight !== undefined ? 'Comparação com o primeiro peso salvo' : 'Seu histórico aparecerá aqui'}</small></article>
+      {weightGoal && <article className="card metric-summary"><span>Distância até a meta</span><strong>{distanceToGoal === null ? 'Não informado' : formatNumber(Math.abs(distanceToGoal)) + ' kg'}</strong><small>{distanceToGoal === null ? 'Registre seu peso' : distanceToGoal > 0 ? 'Acima da meta de ' + formatNumber(target) + ' kg' : distanceToGoal < 0 ? 'Abaixo da meta de ' + formatNumber(target) + ' kg' : 'Meta atingida'}</small></article>}
     </div>
+
+    <section className="card body-goal-panel">
+      <div><strong><Target size={16}/> Meta de peso</strong><small>Defina um objetivo para acompanhar a distância até ele.</small></div>
+      <form onSubmit={saveGoal}><label htmlFor="body-weight-goal">Peso desejado em kg</label><input id="body-weight-goal" type="number" min="1" max="500" step="0.1" value={goalDraft} onChange={event => setGoalDraft(event.target.value)} placeholder="Ex.: 75,0"/><button className="secondary-button" type="submit">Salvar meta</button><button className="text-button" type="button" onClick={() => { setGoalDraft(''); setWeightGoal(''); void saveGoal({ preventDefault: () => undefined } as React.FormEvent<HTMLFormElement>) }}>Remover meta</button></form>
+      {goalMessage && <small className="activity-message" role="status">{goalMessage}</small>}
+    </section>
+
+    <section className="body-dashboard">
+      <div className="dashboard-heading"><div><div className="eyebrow">EVOLUÇÃO CORPORAL</div><h2>Seu progresso</h2><p>Acompanhe as mudanças registradas ao longo do tempo.</p></div>
+        <div className="period-switch" aria-label="Período do gráfico">
+          <button type="button" className={period === '30' ? 'selected' : ''} onClick={() => setPeriod('30')}>30 dias</button>
+          <button type="button" className={period === '90' ? 'selected' : ''} onClick={() => setPeriod('90')}>90 dias</button>
+          <button type="button" className={period === 'all' ? 'selected' : ''} onClick={() => setPeriod('all')}>Tudo</button>
+          <button type="button" className={period === 'custom' ? 'selected' : ''} onClick={() => setPeriod('custom')}>Personalizado</button>
+        </div>
+      </div>
+      {period === 'custom' && <div className="dashboard-custom-range"><label>De <input type="date" value={customStart} onChange={event => setCustomStart(event.target.value)}/></label><label>Até <input type="date" value={customEnd} min={customStart} onChange={event => setCustomEnd(event.target.value)}/></label></div>}
+      <div className="card body-chart-card">
+        <div className="history-card-heading"><div><strong><Scale size={16}/> Evolução do peso</strong><small>{filtered.length ? formatDate(filtered[0].date) + ' até ' + formatDate(filtered[filtered.length - 1].date) : 'Sem registros neste período'}</small></div><span>{filtered.length} medições</span></div>
+        {chartData.length > 0 ? <div className="body-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={chartData} margin={{ top: 12, right: 12, left: -12, bottom: 4 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)"/><XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 10 }} minTickGap={22}/><YAxis domain={['dataMin - 2', 'dataMax + 2']} tick={{ fill: 'var(--muted)', fontSize: 10 }}/><Tooltip formatter={(value) => [formatNumber(Number(value), 2) + ' kg', 'Peso']} labelStyle={{ color: '#20242b' }}/><Line type="monotone" dataKey="weight" name="Peso" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }}/>{weightGoal && <ReferenceLine y={target} stroke="#d49b50" strokeDasharray="5 4" label={{ value: 'Meta', fill: '#d49b50', fontSize: 10 }}/>}</LineChart></ResponsiveContainer></div> : <div className="activity-empty">Ainda não há medições neste período. Registre seu peso para começar o gráfico.</div>}
+      </div>
+
+      <div className="body-measure-charts">
+        {measureKeys.map(key => {
+          const data = chartData.filter(item => item[key] !== null).map(item => ({ label: item.label, value: item[key] as number }))
+          return <article className="card body-measure-chart-card" key={key}><div className="history-card-heading"><div><strong>{measureLabels[key]}</strong><small>Evolução em centímetros</small></div><span>{data.length} medições</span></div>
+            {data.length > 0 ? <div className="body-small-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{ top: 10, right: 8, left: -20, bottom: 2 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)"/><XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 9 }} minTickGap={18}/><YAxis domain={['dataMin - 2', 'dataMax + 2']} tick={{ fill: 'var(--muted)', fontSize: 9 }}/><Tooltip formatter={(value) => [formatNumber(Number(value)) + ' cm', measureLabels[key]]} labelStyle={{ color: '#20242b' }}/><Line type="monotone" dataKey="value" stroke="var(--accent)" strokeWidth={2} dot={{ r: 2.5 }} activeDot={{ r: 4 }}/></LineChart></ResponsiveContainer></div> : <div className="body-chart-empty">Sem dados de {measureLabels[key].toLowerCase()} neste período.</div>}
+          </article>
+        })}
+      </div>
+    </section>
+
     <div className="body-metrics-layout">
       <form className="card body-metrics-form" onSubmit={save}>
         <strong><Scale size={16}/> Registrar medição</strong>
@@ -89,7 +195,7 @@ export default function BodyMetrics({ user }: { user: User | null }) {
           <label>Cintura, cm<input type="number" min="1" step="0.1" value={waist} onChange={event => setWaist(event.target.value)} placeholder="Opcional"/></label>
           <label>Peito, cm<input type="number" min="1" step="0.1" value={chest} onChange={event => setChest(event.target.value)} placeholder="Opcional"/></label>
           <label>Quadril, cm<input type="number" min="1" step="0.1" value={hip} onChange={event => setHip(event.target.value)} placeholder="Opcional"/></label>
-          <label> braço, cm<input type="number" min="1" step="0.1" value={arm} onChange={event => setArm(event.target.value)} placeholder="Opcional"/></label>
+          <label>Braço, cm<input type="number" min="1" step="0.1" value={arm} onChange={event => setArm(event.target.value)} placeholder="Opcional"/></label>
           <label>Coxa, cm<input type="number" min="1" step="0.1" value={thigh} onChange={event => setThigh(event.target.value)} placeholder="Opcional"/></label>
         </div>
         <label>Observação<input value={note} onChange={event => setNote(event.target.value)} placeholder="Ex.: ao acordar, antes do café"/></label>
@@ -99,8 +205,8 @@ export default function BodyMetrics({ user }: { user: User | null }) {
       <div className="card body-history">
         <div className="activity-history-heading"><strong><Ruler size={16}/> Histórico corporal</strong><small>Registros ordenados por data</small></div>
         {sorted.length ? <div className="body-record-list">{[...sorted].reverse().map(item => <article className="body-record" key={item.id}>
-          <div><strong>{item.weight.toLocaleString('pt-BR')} kg</strong><small>{new Date(item.date + 'T12:00:00').toLocaleDateString('pt-BR')}{item.note ? ' · ' + item.note : ''}</small>
-            <span>{[['Cintura',item.waist],['Peito',item.chest],['Quadril',item.hip],['Braço',item.arm],['Coxa',item.thigh]].filter(([,value]) => value !== null).map(([label,value]) => label + ' ' + value + ' cm').join(' · ') || 'Sem medidas adicionais'}</span>
+          <div><strong>{formatNumber(item.weight, 2)} kg</strong><small>{formatDate(item.date)}{item.note ? ' · ' + item.note : ''}</small>
+            <span>{[['Cintura', item.waist], ['Peito', item.chest], ['Quadril', item.hip], ['Braço', item.arm], ['Coxa', item.thigh]].filter(([, value]) => value !== null).map(([label, value]) => label + ' ' + value + ' cm').join(' · ') || 'Sem medidas adicionais'}</span>
           </div><button type="button" className="activity-action-button danger" onClick={() => void remove(item.id)} aria-label="Excluir medição"><Trash2 size={14}/></button>
         </article>)}</div> : <div className="activity-empty">Nenhuma medição registrada. Salve seu peso e, se desejar, suas medidas para iniciar o histórico.</div>}
       </div>
