@@ -40,7 +40,13 @@ export async function syncCloudEntries(entries: FoodEntry[]): Promise<void> {
   if (userError) throw userError
   if (!user) throw new Error('Entre na sua conta para sincronizar o diário.')
 
-  const rows = entries.map(({ consumedAt, ...entry }) => ({
+  const deletedIds = new Set(Array.isArray(user.user_metadata?.macrotrack_deleted_food_entry_ids)
+    ? user.user_metadata.macrotrack_deleted_food_entry_ids.filter((id: unknown): id is string => typeof id === 'string')
+    : [])
+  const activeEntries = entries.filter(entry => !deletedIds.has(entry.id))
+  if (activeEntries.length === 0) return
+
+  const rows = activeEntries.map(({ consumedAt, ...entry }) => ({
     ...entry,
     consumed_at: consumedAt ?? null,
     user_id: user.id,
@@ -63,4 +69,32 @@ export async function deleteCloudEntry(id: string): Promise<void> {
     .eq('id', id)
     .eq('user_id', user.id)
   if (error) throw error
+}
+
+
+export async function fetchDeletedFoodEntryIds(): Promise<string[]> {
+  const client = requireSupabase()
+  const { data: { user }, error } = await client.auth.getUser()
+  if (error) throw error
+  if (!user) return []
+  const ids = user.user_metadata?.macrotrack_deleted_food_entry_ids
+  return Array.isArray(ids) ? ids.filter((id: unknown): id is string => typeof id === 'string') : []
+}
+
+export async function markFoodEntryDeleted(id: string): Promise<void> {
+  const client = requireSupabase()
+  const { data: { user }, error: userError } = await client.auth.getUser()
+  if (userError) throw userError
+  if (!user) throw new Error('Entre na sua conta para sincronizar o diário.')
+
+  const current = Array.isArray(user.user_metadata?.macrotrack_deleted_food_entry_ids)
+    ? user.user_metadata.macrotrack_deleted_food_entry_ids.filter((value: unknown): value is string => typeof value === 'string')
+    : []
+  if (!current.includes(id)) {
+    const { error } = await client.auth.updateUser({
+      data: { macrotrack_deleted_food_entry_ids: [...current, id] },
+    })
+    if (error) throw error
+  }
+  await deleteCloudEntry(id)
 }
