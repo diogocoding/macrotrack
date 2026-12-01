@@ -812,7 +812,7 @@ function App() {
             return <div className="meal-group" key={type}>
               <div className="meal-heading"><div className="meal-title"><span className="meal-dot" /> <strong>{type}</strong><small>{group.length} {group.length === 1 ? 'item' : 'itens'}</small></div><strong>{number(mealCalories)} kcal</strong></div>
               {group.length ? group.map(item => <div className="food-row" key={item.id}><div className="food-symbol"><Apple size={17} /></div><div className="food-info"><strong>{item.name}</strong><small>{item.portion}</small></div><div className="food-macros"><span>{decimal(item.protein)}g <small>prot.</small></span><span>{decimal(item.carbs)}g <small>carb.</small></span><span>{decimal(item.fat)}g <small>gord.</small></span></div><strong className="food-calories">{number(item.calories)} <small>kcal</small></strong><button type="button" className="remove-button" onClick={() => editDiaryFood(item)} aria-label={'Editar ' + item.name}><Pencil size={15} /></button><button type="button" className="remove-button" onClick={() => removeFood(item.id)} aria-label={'Remover ' + item.name}><Trash2 size={15} /></button></div>) : <div className="empty-meal">Nenhum alimento registrado nesta refeição.</div>}
-              <button className="add-meal" onClick={() => { setMeal(type); setModalOpen(true) }}><Plus size={14} /> Adicionar alimento</button>
+              <button className="add-meal" onClick={() => { setMeal(type); setInputMode('search'); setModalOpen(true) }}><Plus size={14} /> Adicionar alimento</button>
             </div>
           })}
           <div className="diary-total"><span>Total do dia, {formatDate(selectedDate)}</span><strong>{number(totals.calories)} kcal</strong></div>
