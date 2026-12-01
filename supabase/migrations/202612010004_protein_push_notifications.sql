@@ -75,7 +75,7 @@ as $$
   ),
   claimed as (
     insert into public.protein_reminder_logs (user_id, reminder_date, reminder_hour)
-    select user_id, local_date, local_hour from eligible
+    select eligible.user_id, eligible.local_date, eligible.local_hour from eligible
     on conflict (user_id, reminder_date, reminder_hour) do nothing
     returning protein_reminder_logs.user_id, protein_reminder_logs.reminder_date, protein_reminder_logs.reminder_hour
   )

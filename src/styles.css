@@ -455,3 +455,18 @@ button{cursor:pointer}
 .body-photo-upload-option:has(input:disabled){opacity:.5;cursor:not-allowed}
 .body-photo-upload-options>small{color:var(--muted);font-size:10px}
 @media(max-width:420px){.body-photo-input-options{grid-template-columns:1fr}}
+
+
+.protein-reminder{padding:20px 22px;margin:16px 0 24px}
+.protein-reminder-heading,.protein-reminder-values,.protein-push-controls{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.protein-reminder-heading h2{font:700 17px Manrope,sans-serif;margin:7px 0 0;letter-spacing:-.3px}
+.protein-reminder-icon{width:34px;height:34px;border-radius:10px;background:var(--accent-dark);color:var(--accent);display:grid;place-items:center}
+.protein-reminder-values{margin:18px 0 11px;flex-wrap:wrap}
+.protein-reminder-values strong{font:700 20px Manrope,sans-serif}
+.protein-reminder-values small{font:500 11px 'DM Sans',sans-serif;color:var(--muted)}
+.protein-reminder-progress{background:var(--accent)}
+.protein-reminder>p{font-size:13px;line-height:1.55;color:var(--muted);margin:12px 0 14px}
+.protein-push-controls{justify-content:flex-start;flex-wrap:wrap}
+.protein-reminder-note,.protein-reminder-status{display:block;font-size:11px;color:var(--muted);line-height:1.5;margin-top:10px}
+.protein-reminder-status{color:var(--accent)}
+@media(max-width:640px){.protein-reminder{padding:17px}.protein-reminder-values{align-items:flex-start;flex-direction:column;gap:7px}.protein-push-controls{align-items:stretch;flex-direction:column}.protein-push-controls button{width:100%;justify-content:center}}

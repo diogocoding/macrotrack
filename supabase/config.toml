@@ -1,0 +1,4 @@
+project_id = "isziqgiakpzmrznoagda"
+
+[functions.send-protein-reminders]
+verify_jwt = false
