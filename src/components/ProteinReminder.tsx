@@ -17,7 +17,7 @@ function decodeVapidKey(value: string): Uint8Array {
   return Uint8Array.from([...raw].map(character => character.charCodeAt(0)))
 }
 
-export default function ProteinReminder({ consumed, goal, user, date, isToday }: Props) {
+export default function ProteinReminder({ consumed, goal, user, isToday }: Props) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const remaining = Math.max(goal - consumed, 0)
