@@ -390,3 +390,31 @@ button{cursor:pointer}
 .body-tab-page{min-height:55vh}
 .body-tab-page .welcome{margin-bottom:8px}
 @media(max-width:480px){.section-tab-nav{display:grid;grid-template-columns:1fr 1fr;width:100%}.section-tab-nav button{padding:10px 8px;font-size:10px}}
+
+
+/* Dashboard de evolução do peso e das medidas corporais */
+.body-goal-panel{display:grid;grid-template-columns:minmax(180px,.8fr) minmax(0,1.2fr);gap:14px;align-items:center;padding:16px 18px;margin:14px 0}
+.body-goal-panel>div strong,.body-goal-panel>div small{display:flex;align-items:center;gap:7px}
+.body-goal-panel>div strong{font-size:12px}
+.body-goal-panel>div small{display:block;margin-top:5px;color:var(--muted);font-size:10px;line-height:1.5}
+.body-goal-panel form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.body-goal-panel form label{color:var(--muted);font-size:10px}
+.body-goal-panel form input{width:112px;min-width:0;padding:8px;border:1px solid var(--border);border-radius:7px;background:var(--panel-2);color:var(--text);font:inherit}
+.body-goal-panel .secondary-button{padding:8px 11px}
+.body-goal-panel .text-button{font-size:10px}
+.body-dashboard{margin:26px 0}
+.body-chart-card{padding:17px 18px}
+.body-chart-card .history-card-heading>div strong,.body-chart-card .history-card-heading>div small{display:flex;align-items:center;gap:7px}
+.body-chart-card .history-card-heading>div small{display:block;margin-top:4px;color:var(--muted);font-size:10px}
+.body-chart-card .history-card-heading>span{color:var(--muted);font-size:10px}
+.body-chart{height:280px;width:100%;margin-top:14px}
+.body-measure-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.body-measure-chart-card{min-width:0;padding:15px}
+.body-measure-chart-card .history-card-heading strong{font-size:12px}
+.body-measure-chart-card .history-card-heading small,.body-measure-chart-card .history-card-heading>span{color:var(--muted);font-size:10px}
+.body-small-chart{height:190px;width:100%;margin-top:10px}
+.body-chart-empty{display:grid;place-items:center;min-height:130px;color:var(--muted);font-size:10px;text-align:center}
+.body-positive{color:var(--accent)}
+.body-metrics-summary:has(+ .body-goal-panel) .metric-summary{min-width:0}
+@media(max-width:760px){.body-goal-panel{grid-template-columns:1fr}.body-measure-charts{grid-template-columns:1fr}.body-chart{height:230px}}
+@media(max-width:480px){.body-goal-panel form{align-items:stretch}.body-goal-panel form label{width:100%}.body-goal-panel form input{width:100%}.body-goal-panel form .secondary-button{flex:1}.body-chart-card{padding:13px}.body-small-chart{height:175px}}
