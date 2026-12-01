@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, Ruler, Scale, Target, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
+import { Ruler, Scale, Target, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
 import {
   CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
@@ -83,7 +83,6 @@ export default function BodyMetrics({ user }: { user: User | null }) {
 
   const latest = sorted[sorted.length - 1]
   const previous = sorted.length > 1 ? sorted[sorted.length - 2] : null
-  const weightDelta = latest && previous ? latest.weight - previous.weight : null
   const firstWeight = sorted[0]?.weight
   const totalDelta = latest && firstWeight !== undefined ? latest.weight - firstWeight : null
   const firstInPeriod = filtered[0]
@@ -155,7 +154,6 @@ export default function BodyMetrics({ user }: { user: User | null }) {
 
   const chartData = filtered.map(item => ({ ...item, label: new Date(item.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) }))
   const measureKeys: MeasureKey[] = ['waist', 'chest', 'hip', 'arm', 'thigh']
-  const deltaIcon = periodDelta === null ? <Activity size={16} /> : periodDelta <= 0 ? <TrendingDown size={16} /> : <TrendingUp size={16} />
   const deltaLabel = periodDelta === null ? 'Registre mais medições' : (periodDelta > 0 ? '+' : '') + formatNumber(periodDelta) + ' kg'
   return <section className="body-metrics-section">
     <div className="section-heading"><div><div className="eyebrow">ACOMPANHAMENTO PESSOAL</div><h2>Peso e medidas corporais</h2></div><span className="activity-count">{records.length} registros</span></div>
