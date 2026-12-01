@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { BrowserMultiFormatReader } from '@zxing/browser'
 import { Barcode, Lightbulb, Utensils } from 'lucide-react'
 import type { FoodEntry } from '../types'
 
@@ -6,7 +7,11 @@ type Goals = { calories: number; protein: number; carbs: number; fat: number }
 type DaySummary = { date: string; calories: number; protein: number; carbs: number; fat: number; count: number }
 
 export default function NutritionInsights({ entries, goals }: { entries: FoodEntry[]; goals: Goals }) {
-  const [barcode, setBarcode] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const [cameraMessage, setCameraMessage] = useState('')
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const readerRef = useRef<BrowserMultiFormatReader | null>(null)
+  const controlsRef = useRef<{ stop: () => void } | null>(null)
   const [barcodeResult, setBarcodeResult] = useState('')
   const [barcodeBusy, setBarcodeBusy] = useState(false)
   const [foodResult, setFoodResult] = useState<{name:string; brand:string; kcal:number; protein:number; carbs:number; fat:number} | null>(null)
@@ -31,9 +36,8 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
   ] : ['Registre suas refeições para gerar uma análise dos últimos sete dias com dados disponíveis.']
   const remaining = { calories:Math.max(0,goals.calories-(average?.calories ?? 0)), protein:Math.max(0,goals.protein-(average?.protein ?? 0)), carbs:Math.max(0,goals.carbs-(average?.carbs ?? 0)), fat:Math.max(0,goals.fat-(average?.fat ?? 0)) }
 
-  async function lookupBarcode(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const code = barcode.trim()
+  async function lookupBarcode(rawCode: string) {
+    const code = rawCode.trim()
     if (!/^\d{8,14}$/.test(code)) { setBarcodeResult('Digite um código de barras com 8 a 14 números.'); return }
     setBarcodeBusy(true); setBarcodeResult(''); setFoodResult(null)
     try {
@@ -48,6 +52,43 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
     } catch (error) { setBarcodeResult(error instanceof Error ? error.message : 'Falha ao consultar o código.') }
     finally { setBarcodeBusy(false) }
   }
+
+  async function startBarcodeCamera() {
+    if (!videoRef.current || scanning) return
+    setCameraMessage('Solicitando acesso à câmera...')
+    setBarcodeResult('')
+    setFoodResult(null)
+    setScanning(true)
+    const reader = new BrowserMultiFormatReader()
+    readerRef.current = reader
+    try {
+      const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, result => {
+        if (!result) return
+        const code = result.getText()
+        controlsRef.current?.stop()
+        setScanning(false)
+        setCameraMessage('')
+        void lookupBarcode(code)
+      })
+      controlsRef.current = controls
+    } catch (error) {
+      setScanning(false)
+      setCameraMessage(error instanceof Error ? error.message : 'Não foi possível acessar a câmera. Verifique a permissão do navegador.')
+    }
+  }
+
+  function stopBarcodeCamera() {
+    controlsRef.current?.stop()
+    controlsRef.current = null
+    readerRef.current?.reset()
+    setScanning(false)
+    setCameraMessage('')
+  }
+
+  useEffect(() => () => {
+    controlsRef.current?.stop()
+    readerRef.current?.reset()
+  }, [])
 
   return <section className="nutrition-insights-section">
     <div className="section-heading"><div><div className="eyebrow">ANÁLISE E PLANEJAMENTO</div><h2>Inteligência nutricional</h2><p>Leitura automática dos seus registros, sem substituir orientação profissional.</p></div></div>
@@ -75,11 +116,16 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
       </article>
     </div>
     <article className="card barcode-card">
-      <div className="history-card-heading"><div><strong><Barcode size={16}/> Consulta por código de barras</strong><small>Busca informações nutricionais no Open Food Facts</small></div></div>
-      <form className="barcode-form" onSubmit={lookupBarcode}><input inputMode="numeric" value={barcode} onChange={event => setBarcode(event.target.value.replace(/\D/g,''))} placeholder="Digite o código de barras do produto" aria-label="Código de barras"/><button className="primary-button" disabled={barcodeBusy}>{barcodeBusy ? 'Consultando...' : 'Consultar'}</button></form>
+      <div className="history-card-heading"><div><strong><Barcode size={16}/> Ler código de barras pela câmera</strong><small>Aponte a câmera traseira para o código do produto</small></div></div>
+      {!scanning ? <button type="button" className="primary-button barcode-camera-button" onClick={() => void startBarcodeCamera()}><Barcode size={17}/> Abrir câmera e escanear</button> : <div className="barcode-scanner">
+        <video ref={videoRef} className="barcode-video" muted playsInline />
+        <p>Centralize o código de barras na imagem. A leitura será feita automaticamente.</p>
+        <button type="button" className="secondary-button" onClick={stopBarcodeCamera}>Cancelar leitura</button>
+      </div>}
+      {cameraMessage && <p className="activity-message" role="status">{cameraMessage}</p>}
       {barcodeResult && <p className="activity-message" role="status">{barcodeResult}</p>}
       {foodResult && <div className="barcode-product"><strong>{foodResult.name}</strong><small>{foodResult.brand}</small><div>{foodResult.kcal} kcal · P {foodResult.protein} g · C {foodResult.carbs} g · G {foodResult.fat} g por 100 g</div></div>}
-      <small className="integration-note">O catálogo é colaborativo e pode conter dados incompletos. A consulta não adiciona automaticamente o produto ao diário. Fonte: Open Food Facts.</small>
+      <small className="integration-note">Os dados vêm do catálogo colaborativo Open Food Facts e podem estar incompletos. Confira o rótulo físico. A leitura não adiciona automaticamente o produto ao diário.</small>
     </article>
   </section>
 }
