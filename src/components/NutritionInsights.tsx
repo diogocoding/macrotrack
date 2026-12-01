@@ -59,7 +59,7 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
     const reader = new BrowserMultiFormatReader()
     let codeDetected = false
     try {
-      const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, result => {
+      const controls = await reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } }, audio: false }, videoRef.current, result => {
         if (!result) return
         const code = result.getText()
         codeDetected = true
