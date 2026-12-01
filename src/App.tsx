@@ -897,11 +897,19 @@ function App() {
           </div>
           {inputMode === 'audio' || inputMode === 'photo' ? <div className="upload-panel"><div className="upload-icon">{inputMode === 'audio' ? <AudioLines size={25} /> : <Camera size={25} />}</div><strong>{inputMode === 'audio' ? 'Registre sua refeição falando' : 'Use uma foto como referência'}</strong><p>{inputMode === 'audio' ? 'A transcrição usa o recurso de reconhecimento de voz do navegador, quando disponível. Ela preenche o campo de alimento, mas não calcula os macros automaticamente.' : 'A foto fica apenas como referência visual. Sem serviço de IA pago, o aplicativo não identifica os alimentos automaticamente. Use Pesquisar ou Meus alimentos para registrar a refeição.'}</p>{inputMode === 'audio' && <button type="button" className={isRecording ? 'record-button recording' : 'primary-button'} onClick={() => isRecording ? stopAudioRecording() : startAudioRecording()}>{isRecording ? 'Parar de ouvir' : 'Falar alimento'}</button>}{inputMode === 'photo' && <label className="secondary-button">Selecionar foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files?.[0]; if (file) setPhotoName(file.name); event.currentTarget.value = '' }} /></label>}{photoName && <div className="notice">Foto selecionada: {photoName}. Use as abas Pesquisar ou Meus alimentos para registrar os alimentos e conferir os macros.</div>}{aiTranscript && <div className="notice"><strong>Texto reconhecido:</strong> {aiTranscript}</div>}<div className="notice">Nenhuma chamada à API paga é feita por esses recursos. O reconhecimento de voz depende do suporte e das condições do navegador.</div></div>: <div className="form-fields">
             {inputMode === 'search' && <div className="catalog-panel">
-              <label>Pesquisar na Tabela TACO<input value={foodSearch} onChange={event => setFoodSearch(event.target.value)} placeholder="Ex.: arroz branco, frango, banana" /></label>
+              <label>Pesquisar alimentos<input value={foodSearch} onChange={event => setFoodSearch(event.target.value)} placeholder="Ex.: sojinha, arroz branco, frango, banana" /></label>
+              {customFoods.filter(food => food.name.toLowerCase().includes(foodSearch.toLowerCase())).length > 0 && <>
+                <div className="eyebrow">MEUS ALIMENTOS</div>
+                <div className="catalog-results">{customFoods.filter(food => food.name.toLowerCase().includes(foodSearch.toLowerCase())).map(food => <div className="custom-food-item" key={'custom-' + food.id}>
+                  <button type="button" className="custom-food-select" onClick={() => selectCustomFood(food)}><strong>{food.name}</strong><small>{decimal(food.calories)} kcal · P {decimal(food.protein)} g · C {decimal(food.carbs)} g · G {decimal(food.fat)} g por 100 g</small></button>
+                  <span className="custom-food-origin">Adicionado por você</span>
+                </div>)}</div>
+              </>}
+              <div className="eyebrow">TABELA TACO</div>
               <div className="catalog-results">{catalogLoading && <small>Carregando base de alimentos...</small>}
                 {foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).slice(0, 8).map(food => <button type="button" key={food.id} onClick={() => void selectCatalogFood(food.id)}><strong>{food.description}</strong><small>{food.category}</small></button>)}
-                {!catalogLoading && foodSearch && foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).length === 0 && <small>Nenhum alimento encontrado na Tabela TACO.</small>}
-                {!catalogLoading && !foodSearch && <small>Digite o nome de um alimento para pesquisar na Tabela TACO.</small>}
+                {!catalogLoading && foodSearch && foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).length === 0 && <small>Nenhum alimento correspondente na Tabela TACO.</small>}
+                {!catalogLoading && !foodSearch && <small>Digite para pesquisar na Tabela TACO. Seus alimentos cadastrados aparecem acima.</small>}
               </div>
               {nutritionSource && <div className="notice">{nutritionSource}</div>}
             </div>}
