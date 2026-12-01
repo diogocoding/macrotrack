@@ -12,7 +12,7 @@ import { supabase, isSupabaseConfigured } from './lib/supabase'
 import type { User } from '@supabase/supabase-js'
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
-type InputMode = 'manual' | 'search' | 'audio' | 'photo'
+type InputMode = 'search' | 'library' | 'audio' | 'photo'
 type SaveMode = 'confirm' | 'automatic'
 type CustomFood = { id: string; name: string; calories: number; protein: number; carbs: number; fat: number }
 
@@ -138,7 +138,7 @@ function App() {
   const [selectedDate, setSelectedDate] = useState(() => localDateKey(new Date()))
   const [dashboardPeriod, setDashboardPeriod] = useState<'week' | 'month'>('week')
   const [modalOpen, setModalOpen] = useState(false)
-  const [inputMode, setInputMode] = useState<InputMode>('manual')
+  const [inputMode, setInputMode] = useState<InputMode>('search')
   const [saveMode, setSaveMode] = useState<SaveMode>('confirm')
   const [pending, setPending] = useState<FoodEntry | null>(null)
   const [name, setName] = useState('')
@@ -154,6 +154,7 @@ function App() {
   const [goalDraft, setGoalDraft] = useState(goals)
   const [foodCatalog, setFoodCatalog] = useState<Array<{ id: number; description: string; category: string }>>([])
   const [foodSearch, setFoodSearch] = useState('')
+  const [customFoodSearch, setCustomFoodSearch] = useState('')
   const [selectedFood, setSelectedFood] = useState<{ description: string; energy_kcal: number; protein_g: number; carbohydrate_g: number; lipids_g: number } | null>(null)
   const [customFoods, setCustomFoods] = useState<CustomFood[]>([])
   const [customFoodName, setCustomFoodName] = useState('')
@@ -522,7 +523,7 @@ function App() {
 
   function resetForm() {
     setName(''); setPortion(''); setCalories('150'); setProtein('10'); setCarbs('18'); setFat('4')
-    setPending(null); setEditingEntryId(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setAiTranscript(''); setPhotoName('')
+    setPending(null); setEditingEntryId(null); setInputMode('search'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setCustomFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setAiTranscript(''); setPhotoName('')
   }
 
   function addFood() {
@@ -539,7 +540,7 @@ function App() {
   }
 
   function editDiaryFood(item: FoodEntry) {
-    setEditingEntryId(item.id); setName(item.name); setPortion(item.portion); setCalories(String(item.calories)); setProtein(String(item.protein)); setCarbs(String(item.carbs)); setFat(String(item.fat)); setMeal(item.meal); setSelectedFood(null); setPending(null); setInputMode('manual'); setModalOpen(true)
+    setEditingEntryId(item.id); setName(item.name); setPortion(item.portion); setCalories(String(item.calories)); setProtein(String(item.protein)); setCarbs(String(item.carbs)); setFat(String(item.fat)); setMeal(item.meal); setSelectedFood(null); setPending(null); setInputMode('search'); setModalOpen(true)
   }
 
   function confirmFood() {
@@ -888,19 +889,32 @@ function App() {
       </div>}
       {modalOpen && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setModalOpen(false); resetForm() } }}>
         <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-          <div className="modal-header"><div><div className="eyebrow">DIÁRIO ALIMENTAR</div><h2 id="modal-title">{editingEntryId ? 'Editar alimento registrado' : 'Adicionar alimento'}</h2></div><button className="icon-button" onClick={() => { setModalOpen(false); resetForm() }} aria-label="Fechar"><X size={20} /></button></div>
-          <div className="mode-tabs">
-            <button className={inputMode === 'manual' ? 'selected' : ''} onClick={() => setInputMode('manual')}><Plus size={15} /> Digitar</button>
+          <div className="modal-header"><div><div className="eyebrow">DIÁRIO ALIMENTAR</div><h2 id="modal-title">{editingEntryId ? 'Editar alimento registrado' : 'Adicionar alimento'}</h2></div><button className="icon-button" onClick={() =>           <div className="mode-tabs">
             <button className={inputMode === 'search' ? 'selected' : ''} onClick={() => setInputMode('search')}><Search size={15} /> Pesquisar</button>
+            <button className={inputMode === 'library' ? 'selected' : ''} onClick={() => setInputMode('library')}><Utensils size={15} /> Meus alimentos</button>
             <button className={inputMode === 'audio' ? 'selected' : ''} onClick={() => setInputMode('audio')}><AudioLines size={15} /> Áudio</button>
             <button className={inputMode === 'photo' ? 'selected' : ''} onClick={() => setInputMode('photo')}><Camera size={15} /> Foto</button>
           </div>
-          {inputMode === 'audio' || inputMode === 'photo' ? <div className="upload-panel"><div className="upload-icon">{inputMode === 'audio' ? <AudioLines size={25} /> : <Camera size={25} />}</div><strong>{inputMode === 'audio' ? 'Registre sua refeição falando' : 'Use uma foto como referência'}</strong><p>{inputMode === 'audio' ? 'A transcrição usa o recurso de reconhecimento de voz do navegador, quando disponível. Ela preenche o campo de alimento, mas não calcula os macros automaticamente.' : 'A foto fica apenas como referência visual. Sem serviço de IA pago, o aplicativo não identifica os alimentos automaticamente. Use Pesquisar ou Digitar para registrar a refeição.'}</p>{inputMode === 'audio' && <button type="button" className={isRecording ? 'record-button recording' : 'primary-button'} onClick={() => isRecording ? stopAudioRecording() : startAudioRecording()}>{isRecording ? 'Parar de ouvir' : 'Falar alimento'}</button>}{inputMode === 'photo' && <label className="secondary-button">Selecionar foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files?.[0]; if (file) setPhotoName(file.name); event.currentTarget.value = '' }} /></label>}{photoName && <div className="notice">Foto selecionada: {photoName}. Use as abas Pesquisar ou Digitar para registrar os alimentos e conferir os macros.</div>}{aiTranscript && <div className="notice"><strong>Texto reconhecido:</strong> {aiTranscript}</div>}<div className="notice">Nenhuma chamada à API paga é feita por esses recursos. O reconhecimento de voz depende do suporte e das condições do navegador.</div></div>: <div className="form-fields">
+          {inputMode === 'audio' || inputMode === 'photo' ? <div className="upload-panel"><div className="upload-icon">{inputMode === 'audio' ? <AudioLines size={25} /> : <Camera size={25} />}</div><strong>{inputMode === 'audio' ? 'Registre sua refeição falando' : 'Use uma foto como referência'}</strong><p>{inputMode === 'audio' ? 'A transcrição usa o recurso de reconhecimento de voz do navegador, quando disponível. Ela preenche o campo de alimento, mas não calcula os macros automaticamente.' : 'A foto fica apenas como referência visual. Sem serviço de IA pago, o aplicativo não identifica os alimentos automaticamente. Use Pesquisar ou Meus alimentos para registrar a refeição.'}</p>{inputMode === 'audio' && <button type="button" className={isRecording ? 'record-button recording' : 'primary-button'} onClick={() => isRecording ? stopAudioRecording() : startAudioRecording()}>{isRecording ? 'Parar de ouvir' : 'Falar alimento'}</button>}{inputMode === 'photo' && <label className="secondary-button">Selecionar foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files?.[0]; if (file) setPhotoName(file.name); event.currentTarget.value = '' }} /></label>}{photoName && <div className="notice">Foto selecionada: {photoName}. Use as abas Pesquisar ou Meus alimentos para registrar os alimentos e conferir os macros.</div>}{aiTranscript && <div className="notice"><strong>Texto reconhecido:</strong> {aiTranscript}</div>}<div className="notice">Nenhuma chamada à API paga é feita por esses recursos. O reconhecimento de voz depende do suporte e das condições do navegador.</div></div>: <div className="form-fields">
             {inputMode === 'search' && <div className="catalog-panel">
+              <label>Pesquisar na Tabela TACO<input value={foodSearch} onChange={event => setFoodSearch(event.target.value)} placeholder="Ex.: arroz branco, frango, banana" /></label>
+              <div className="catalog-results">{catalogLoading && <small>Carregando base de alimentos...</small>}
+                {foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).slice(0, 8).map(food => <button type="button" key={food.id} onClick={() => void selectCatalogFood(food.id)}><strong>{food.description}</strong><small>{food.category}</small></button>)}
+                {!catalogLoading && foodSearch && foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).length === 0 && <small>Nenhum alimento encontrado na Tabela TACO.</small>}
+                {!catalogLoading && !foodSearch && <small>Digite o nome de um alimento para pesquisar na Tabela TACO.</small>}
+              </div>
+              {nutritionSource && <div className="notice">{nutritionSource}</div>}
+            </div>}
+            {inputMode === 'library' && <div className="catalog-panel">
               <div className="custom-food-library">
                 <strong>Meus alimentos</strong>
-                <small>Alimentos cadastrados por você, salvos para reutilizar.</small>
-                {customFoods.length > 0 ? <div className="catalog-results">{customFoods.filter(food => food.name.toLowerCase().includes(foodSearch.toLowerCase())).map(food => <div className="custom-food-item" key={food.id}><button type="button" className="custom-food-select" onClick={() => selectCustomFood(food)}><strong>{food.name}</strong><small>{decimal(food.calories)} kcal · P {decimal(food.protein)} g · C {decimal(food.carbs)} g · G {decimal(food.fat)} g por 100 g</small></button><div className="custom-food-actions"><button type="button" className="text-button" onClick={() => editCustomFood(food)} aria-label={'Editar ' + food.name}><Pencil size={14} /> Editar</button><button type="button" className="text-button" onClick={() => void deleteCustomFood(food.id)} aria-label={'Excluir ' + food.name}><Trash2 size={14} /> Excluir</button></div></div>)}</div> : <small>Você ainda não cadastrou alimentos próprios.</small>}
+                <small>Alimentos cadastrados por você, salvos para reutilizar. Os valores nutricionais são informados por 100 g.</small>
+                {customFoods.length > 0 ? <>
+                  <label>Buscar nos meus alimentos<input value={customFoodSearch} onChange={event => setCustomFoodSearch(event.target.value)} placeholder="Ex.: sojinha" /></label>
+                  <div className="catalog-results">{customFoods.filter(food => food.name.toLowerCase().includes(customFoodSearch.toLowerCase())).map(food => <div className="custom-food-item" key={food.id}><button type="button" className="custom-food-select" onClick={() => selectCustomFood(food)}><strong>{food.name}</strong><small>{decimal(food.calories)} kcal · P {decimal(food.protein)} g · C {decimal(food.carbs)} g · G {decimal(food.fat)} g por 100 g</small></button><div className="custom-food-actions"><button type="button" className="text-button" onClick={() => editCustomFood(food)} aria-label={'Editar ' + food.name}><Pencil size={14} /> Editar</button><button type="button" className="text-button" onClick={() => void deleteCustomFood(food.id)} aria-label={'Excluir ' + food.name}><Trash2 size={14} /> Excluir</button></div></div>)}
+                    {customFoods.every(food => !food.name.toLowerCase().includes(customFoodSearch.toLowerCase())) && <small>Nenhum alimento próprio encontrado.</small>}
+                  </div>
+                </> : <small>Você ainda não cadastrou alimentos próprios.</small>}
                 <div className="custom-food-form">
                   <strong>{customEditingId ? 'Editar alimento da biblioteca' : 'Cadastrar novo alimento'}</strong>
                   <label>Nome<input value={customFoodName} onChange={event => setCustomFoodName(event.target.value)} placeholder="Ex.: Proteína texturizada de soja" /></label>
@@ -914,12 +928,9 @@ function App() {
                   <div className="custom-food-form-actions"><button type="button" className="secondary-button" onClick={() => { setCustomEditingId(null); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat('') }}>Cancelar</button><button type="button" className="secondary-button" onClick={() => void saveCustomFood()} disabled={!customFoodName.trim() || customFoodCalories.trim() === ''}>{customEditingId ? 'Salvar alterações' : 'Salvar na minha biblioteca'}</button></div>
                 </div>
               </div>
-              <label>Pesquisar na Tabela TACO<input value={foodSearch} onChange={event => setFoodSearch(event.target.value)} placeholder="Ex.: arroz branco, frango, banana" /></label>
-              <div className="catalog-results">{catalogLoading && <small>Carregando base de alimentos...</small>}
-                {foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).slice(0, 8).map(food => <button type="button" key={food.id} onClick={() => void selectCatalogFood(food.id)}><strong>{food.description}</strong><small>{food.category}</small></button>)}
-                {!catalogLoading && foodSearch && foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).length === 0 && <small>Nenhum alimento encontrado.</small>}
-              </div>
               {nutritionSource && <div className="notice">{nutritionSource}</div>}
+            </div>}
+{nutritionSource && <div className="notice">{nutritionSource}</div>}
             </div>}
             <label>Nome do alimento<input value={name} onChange={event => setName(event.target.value)} placeholder="Ex.: Peito de frango grelhado" autoFocus /></label>
             <div className="field-row"><label>{selectedFood ? 'Quantidade (porções de 100 g)' : 'Quantidade / porção'}<input type={selectedFood ? 'number' : 'text'} min={selectedFood ? '0.1' : undefined} step={selectedFood ? '0.1' : undefined} value={selectedFood ? (grams ? String(Number(grams) / 100) : '') : portion} onChange={event => selectedFood ? updateGrams(event.target.value === '' ? '' : String(Number(event.target.value) * 100)) : setPortion(event.target.value)} placeholder={selectedFood ? 'Ex.: 2' : 'Ex.: 1 unidade, 2 fatias'} /></label><label>Refeição<select value={meal} onChange={event => setMeal(event.target.value as MealType)}>{mealTypes.map(item => <option key={item}>{item}</option>)}</select></label></div>
@@ -928,7 +939,7 @@ function App() {
           </div>}
           <div className="save-preference"><div><strong>Como deseja registrar?</strong><small>Você pode alterar essa opção quando quiser.</small></div><div className="save-options"><button className={saveMode === 'confirm' ? 'chosen' : ''} onClick={() => setSaveMode('confirm')}><Check size={14} /> Confirmar antes</button><button className={saveMode === 'automatic' ? 'chosen' : ''} onClick={() => setSaveMode('automatic')}><ArrowUpRight size={14} /> Automático</button></div></div>
           {pending && <div className="pending-review"><strong>Confira antes de salvar</strong><span>{pending.name}, {pending.portion}</span><span>{pending.calories} kcal · {pending.protein}g proteínas · {pending.carbs}g carboidratos · {pending.fat}g gorduras</span><button className="primary-button full-button" onClick={confirmFood}><Check size={16} /> Confirmar registro</button></div>}
-          {!pending && <div className="modal-actions"><button className="secondary-button" onClick={() => { setModalOpen(false); resetForm() }}>Cancelar</button>{(inputMode === 'manual' || inputMode === 'search') && <button className="primary-button" onClick={addFood} disabled={!name.trim()}><Plus size={16} /> Adicionar ao diário</button>}</div>}
+          {!pending && <div className="modal-actions"><button className="secondary-button" onClick={() => { setModalOpen(false); resetForm() }}>Cancelar</button>{(inputMode === 'search' || inputMode === 'library') && <button className="primary-button" onClick={addFood} disabled={!name.trim()}><Plus size={16} /> Adicionar ao diário</button>}</div>}
         </section>
       </div>}
     </div>
