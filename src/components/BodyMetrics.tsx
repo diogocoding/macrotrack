@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Ruler, Scale, Target, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
+import { Ruler, Scale, Target, Trash2 } from 'lucide-react'
 import {
   CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
@@ -82,7 +82,6 @@ export default function BodyMetrics({ user }: { user: User | null }) {
   }, [sorted, period, customStart, customEnd])
 
   const latest = sorted[sorted.length - 1]
-  const previous = sorted.length > 1 ? sorted[sorted.length - 2] : null
   const firstWeight = sorted[0]?.weight
   const totalDelta = latest && firstWeight !== undefined ? latest.weight - firstWeight : null
   const firstInPeriod = filtered[0]
