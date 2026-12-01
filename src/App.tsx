@@ -1147,16 +1147,15 @@ function App() {
             </div>
           </div>
           <div className="integration-panel">
-            <div className="integration-heading"><div><strong>Integrações</strong><small>Conexões disponíveis e planejadas</small></div><span>Sem autorização externa configurada</span></div>
+            <div className="integration-heading"><div><strong>Integrações</strong><small>Conexões disponíveis e planejadas</small></div><span>Hevy não conectado ao MacroTrack</span></div>
             <div className="integration-grid">
               {[{ id: 'hevy', name: 'Hevy', detail: 'Treinos e exercícios', icon: <Dumbbell size={18} /> }, { id: 'wellhub', name: 'Wellhub', detail: 'Check-ins e atividades', icon: <Activity size={18} /> }, { id: 'health_connect', name: 'Health Connect', detail: 'Dados de saúde Android', icon: <Watch size={18} /> }, { id: 'apple_health', name: 'Apple Health', detail: 'Dados de saúde iPhone', icon: <AppleIcon size={18} /> }].map(provider => {
                 const connection = integrationConnections.find(item => item.provider === provider.id)
                 const connected = connection?.status === 'connected'
-                return <div className="integration-item" key={provider.id}><span className="integration-icon">{provider.icon}</span><div><strong>{provider.name}</strong><small>{provider.detail}</small></div>{provider.id === 'hevy' ? <span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Aguardando configuração'}</span> : <span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Em preparação'}</span>}</div>
+                return <div className="integration-item" key={provider.id}><span className="integration-icon">{provider.icon}</span><div><strong>{provider.name}</strong><small>{provider.detail}</small></div>{provider.id === 'hevy' ? <a className="integration-open-link" href="https://hevy.com" target="_blank" rel="noreferrer">Abrir Hevy <ArrowUpRight size={12} /></a> : <span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Em preparação'}</span>}</div>
               })}
             </div>
-            
-            <p className="integration-note">A integração Hevy está em avaliação. Quando liberada, será somente para leitura de treinos. O MacroTrack não terá permissão para criar ou editar treinos no Hevy.</p>
+            <p className="integration-note">Você já pode usar o conector Hevy no ChatGPT para consultar e analisar seus treinos aqui na conversa. A conexão dentro do MacroTrack não está ativa. A documentação da Hevy proíbe importar treinos para outro aplicativo de acompanhamento, então mantive a sincronização desativada. O botão acima abre sua conta Hevy.</p>
           </div>
         </section>
 
