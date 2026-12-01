@@ -40,6 +40,86 @@ type BrowserSpeechRecognition = {
 }
 type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition
 
+
+function decodePasskeyBase64Url(value: string): ArrayBuffer {
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4)
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
+  return bytes.buffer
+}
+
+function encodePasskeyBase64Url(value: ArrayBuffer): string {
+  const bytes = new Uint8Array(value)
+  let binary = ''
+  bytes.forEach(byte => { binary += String.fromCharCode(byte) })
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
+}
+
+function deserializePasskeyCreationOptions(options: any): PublicKeyCredentialCreationOptions {
+  const { challenge, user, excludeCredentials, ...rest } = options
+  return {
+    ...rest,
+    challenge: decodePasskeyBase64Url(challenge),
+    user: { ...user, id: decodePasskeyBase64Url(user.id) },
+    excludeCredentials: excludeCredentials?.map((item: any) => ({
+      ...item,
+      id: decodePasskeyBase64Url(item.id),
+      type: 'public-key' as const,
+    })),
+  }
+}
+
+function deserializePasskeyRequestOptions(options: any): PublicKeyCredentialRequestOptions {
+  const { challenge, allowCredentials, ...rest } = options
+  return {
+    ...rest,
+    challenge: decodePasskeyBase64Url(challenge),
+    allowCredentials: allowCredentials?.map((item: any) => ({
+      ...item,
+      id: decodePasskeyBase64Url(item.id),
+      type: 'public-key' as const,
+    })),
+  }
+}
+
+function serializePasskeyRegistration(credential: PublicKeyCredential): any {
+  const nativeCredential = credential as PublicKeyCredential & { toJSON?: () => any }
+  if (typeof nativeCredential.toJSON === 'function') return nativeCredential.toJSON()
+  const response = credential.response as AuthenticatorAttestationResponse
+  return {
+    id: credential.id,
+    rawId: credential.id,
+    type: 'public-key',
+    response: {
+      attestationObject: encodePasskeyBase64Url(response.attestationObject),
+      clientDataJSON: encodePasskeyBase64Url(response.clientDataJSON),
+      transports: typeof response.getTransports === 'function' ? response.getTransports() : undefined,
+    },
+    clientExtensionResults: credential.getClientExtensionResults(),
+    authenticatorAttachment: (credential as PublicKeyCredential & { authenticatorAttachment?: string | null }).authenticatorAttachment ?? undefined,
+  }
+}
+
+function serializePasskeyAuthentication(credential: PublicKeyCredential): any {
+  const nativeCredential = credential as PublicKeyCredential & { toJSON?: () => any }
+  if (typeof nativeCredential.toJSON === 'function') return nativeCredential.toJSON()
+  const response = credential.response as AuthenticatorAssertionResponse
+  return {
+    id: credential.id,
+    rawId: credential.id,
+    type: 'public-key',
+    response: {
+      authenticatorData: encodePasskeyBase64Url(response.authenticatorData),
+      clientDataJSON: encodePasskeyBase64Url(response.clientDataJSON),
+      signature: encodePasskeyBase64Url(response.signature),
+      userHandle: response.userHandle ? encodePasskeyBase64Url(response.userHandle) : undefined,
+    },
+    clientExtensionResults: credential.getClientExtensionResults(),
+    authenticatorAttachment: (credential as PublicKeyCredential & { authenticatorAttachment?: string | null }).authenticatorAttachment ?? undefined,
+  }
+}
+
 function App() {
   const [entries, setEntries] = useState<FoodEntry[]>([])
   const [storageReady, setStorageReady] = useState(false)
@@ -504,13 +584,36 @@ function App() {
     setAuthBusy(true)
     setAuthMessage('')
     try {
-      const { data, error } = await supabase.auth.registerPasskey()
+      const { data: registration, error: optionsError } = await supabase.auth.passkey.startRegistration()
+      if (optionsError) throw optionsError
+      if (!registration) throw new Error('Não foi possível iniciar o cadastro da Passkey.')
+
+      const options = deserializePasskeyCreationOptions(registration.options)
+      options.authenticatorSelection = {
+        ...options.authenticatorSelection,
+        authenticatorAttachment: 'platform',
+        residentKey: 'required',
+        requireResidentKey: true,
+        userVerification: 'required',
+      }
+      ;(options as PublicKeyCredentialCreationOptions & { hints?: string[] }).hints = ['client-device']
+      options.attestation = 'none'
+
+      const credential = await navigator.credentials.create({ publicKey: options })
+      if (!(credential instanceof PublicKeyCredential)) {
+        throw new Error('O dispositivo não retornou uma credencial válida.')
+      }
+
+      const { data, error } = await supabase.auth.passkey.verifyRegistration({
+        challengeId: registration.challenge_id,
+        credential: serializePasskeyRegistration(credential),
+      })
       if (error) throw error
       setAuthMessage(data?.friendly_name
-        ? 'Biometria cadastrada com sucesso: ' + data.friendly_name + '.'
-        : 'Biometria cadastrada com sucesso neste dispositivo.')
+        ? 'Passkey cadastrada com sucesso: ' + data.friendly_name + '.'
+        : 'Passkey cadastrada com sucesso neste dispositivo.')
     } catch (error) {
-      setAuthMessage(error instanceof Error ? error.message : 'Não foi possível cadastrar a biometria.')
+      setAuthMessage(error instanceof Error ? error.message : 'Não foi possível cadastrar a Passkey.')
     } finally {
       setAuthBusy(false)
     }
@@ -521,11 +624,27 @@ function App() {
     setAuthBusy(true)
     setAuthMessage('')
     try {
-      const { error } = await supabase.auth.signInWithPasskey()
+      const { data: authentication, error: optionsError } = await supabase.auth.passkey.startAuthentication()
+      if (optionsError) throw optionsError
+      if (!authentication) throw new Error('Não foi possível iniciar a autenticação por Passkey.')
+
+      const options = deserializePasskeyRequestOptions(authentication.options)
+      options.userVerification = 'required'
+      ;(options as PublicKeyCredentialRequestOptions & { hints?: string[] }).hints = ['client-device']
+
+      const credential = await navigator.credentials.get({ publicKey: options })
+      if (!(credential instanceof PublicKeyCredential)) {
+        throw new Error('Nenhuma Passkey válida foi selecionada.')
+      }
+
+      const { error } = await supabase.auth.passkey.verifyAuthentication({
+        challengeId: authentication.challenge_id,
+        credential: serializePasskeyAuthentication(credential),
+      })
       if (error) throw error
-      setAuthMessage('Acesso realizado com biometria.')
+      setAuthMessage('Acesso realizado com Passkey.')
     } catch (error) {
-      setAuthMessage(error instanceof Error ? error.message : 'Não foi possível entrar com biometria.')
+      setAuthMessage(error instanceof Error ? error.message : 'Não foi possível entrar com Passkey.')
     } finally {
       setAuthBusy(false)
     }
