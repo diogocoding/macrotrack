@@ -187,7 +187,7 @@ function App() {
   const [activityMessage, setActivityMessage] = useState('')
   const [activityBusy, setActivityBusy] = useState(false)
   const [editingActivityId, setEditingActivityId] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<'food' | 'exercise'>('food')
+  const [activeTab] = useState<'food' | 'exercise'>('food')
   const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
 
 
@@ -960,7 +960,6 @@ function App() {
     <div className={dark ? 'app dark' : 'app light'}>
       <aside className="sidebar">
         <a className="brand" href="#"><span className="brand-mark"><Activity size={21} /></span><span>macro<span className="brand-accent">track</span></span></a>
-        <div className="side-label">MENU PRINCIPAL</div>
         <div className="sidebar-bottom">
           <div className="tip-card"><span className="tip-icon"><Leaf size={17} /></span><strong>Pequenos hábitos, grandes resultados.</strong><p>A consistência importa mais que a perfeição.</p></div>
           <button type="button" className="nav-item settings-button" onClick={() => { setGoalDraft(macroGoals); setProfileOpen(true) }}><Settings2 size={18} /> Configurações</button>
