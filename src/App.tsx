@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   Activity, Apple, ArrowUpRight, AudioLines, Camera, Check,
-  ChevronDown, CircleHelp, Flame, Leaf, Moon, Plus, Search, Settings2,
+  ChevronDown, CircleHelp, Flame, Leaf, Moon, Plus, Search, Settings2, Pencil,
   Sun, Trash2, Utensils, X, Dumbbell, Footprints, Watch, Apple as AppleIcon
 } from 'lucide-react'
 import { goals, mealTypes } from './data'
@@ -161,6 +161,8 @@ function App() {
   const [customFoodProtein, setCustomFoodProtein] = useState('')
   const [customFoodCarbs, setCustomFoodCarbs] = useState('')
   const [customFoodFat, setCustomFoodFat] = useState('')
+  const [customEditingId, setCustomEditingId] = useState<string | null>(null)
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null)
   const [grams, setGrams] = useState('100')
   const [nutritionSource, setNutritionSource] = useState('')
   const [catalogLoading, setCatalogLoading] = useState(false)
@@ -414,8 +416,8 @@ function App() {
     if (customFoodCalories.trim() === '' || values.some(value => !Number.isFinite(value) || value < 0)) {
       setNutritionSource('Informe valores nutricionais válidos para 100 g.'); return
     }
-    const nextFood: CustomFood = { id: crypto.randomUUID(), name: foodName, calories: values[0], protein: values[1], carbs: values[2], fat: values[3] }
-    const next = [...customFoods.filter(food => food.name.toLocaleLowerCase() !== foodName.toLocaleLowerCase()), nextFood]
+    const nextFood: CustomFood = { id: customEditingId ?? crypto.randomUUID(), name: foodName, calories: values[0], protein: values[1], carbs: values[2], fat: values[3] }
+    const next = [...customFoods.filter(food => food.id !== nextFood.id && food.name.toLocaleLowerCase() !== foodName.toLocaleLowerCase()), nextFood]
     if (user && supabase) {
       const { error } = await supabase.auth.updateUser({ data: { macrotrack_custom_foods: next } })
       if (error) { setNutritionSource('Não foi possível salvar na sua conta: ' + error.message); return }
@@ -423,8 +425,27 @@ function App() {
       try { localStorage.setItem('macrotrack_custom_foods_guest', JSON.stringify(next)) }
       catch { setNutritionSource('Não foi possível salvar neste dispositivo.'); return }
     }
-    setCustomFoods(next); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat('')
-    setNutritionSource('Alimento salvo na sua biblioteca. Ele poderá ser reutilizado em outros dias.')
+    setCustomFoods(next); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setCustomEditingId(null)
+    setNutritionSource(customEditingId ? 'Alimento atualizado na sua biblioteca.' : 'Alimento salvo na sua biblioteca. Ele poderá ser reutilizado em outros dias.')
+  }
+
+  function editCustomFood(food: CustomFood) {
+    setCustomEditingId(food.id); setCustomFoodName(food.name); setCustomFoodCalories(String(food.calories)); setCustomFoodProtein(String(food.protein)); setCustomFoodCarbs(String(food.carbs)); setCustomFoodFat(String(food.fat));
+  }
+
+  async function deleteCustomFood(id: string) {
+    if (!window.confirm('Excluir este alimento da sua biblioteca? Os registros já feitos no diário serão preservados.')) return
+    const next = customFoods.filter(food => food.id !== id)
+    if (user && supabase) {
+      const { error } = await supabase.auth.updateUser({ data: { macrotrack_custom_foods: next } })
+      if (error) { setNutritionSource('Não foi possível excluir da sua conta: ' + error.message); return }
+    } else {
+      try { localStorage.setItem('macrotrack_custom_foods_guest', JSON.stringify(next)) }
+      catch { setNutritionSource('Não foi possível excluir neste dispositivo.'); return }
+    }
+    setCustomFoods(next)
+    if (customEditingId === id) { setCustomEditingId(null); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat('') }
+    setNutritionSource('Alimento removido da biblioteca. Os registros anteriores foram mantidos.')
   }
 
   function updateGrams(value: string) {
@@ -497,23 +518,28 @@ function App() {
 
   function resetForm() {
     setName(''); setPortion(''); setCalories('150'); setProtein('10'); setCarbs('18'); setFat('4')
-    setPending(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setAiTranscript(''); setPhotoName('')
+    setPending(null); setEditingEntryId(null); setInputMode('manual'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setAiTranscript(''); setPhotoName('')
   }
 
   function addFood() {
     if (!name.trim()) return
+    const existing = editingEntryId ? entries.find(entry => entry.id === editingEntryId) : undefined
     const item: FoodEntry = {
-      id: crypto.randomUUID(), name: name.trim(), portion: portion.trim() || 'Porção não informada',
+      id: editingEntryId ?? crypto.randomUUID(), name: name.trim(), portion: portion.trim() || 'Porção não informada',
       calories: Number(calories) || 0, protein: Number(protein) || 0,
       carbs: Number(carbs) || 0, fat: Number(fat) || 0, meal,
-      consumedAt: new Date(`${selectedDate}T${new Date().toTimeString().slice(0, 8)}`).toISOString(),
+      consumedAt: existing?.consumedAt ?? new Date(`${selectedDate}T${new Date().toTimeString().slice(0, 8)}`).toISOString(),
     }
     if (saveMode === 'confirm') setPending(item)
-    else { setEntries(current => [...current, item]); setModalOpen(false); resetForm() }
+    else { setEntries(current => editingEntryId ? current.map(entry => entry.id === editingEntryId ? item : entry) : [...current, item]); setModalOpen(false); resetForm() }
+  }
+
+  function editDiaryFood(item: FoodEntry) {
+    setEditingEntryId(item.id); setName(item.name); setPortion(item.portion); setCalories(String(item.calories)); setProtein(String(item.protein)); setCarbs(String(item.carbs)); setFat(String(item.fat)); setMeal(item.meal); setSelectedFood(null); setPending(null); setInputMode('manual'); setModalOpen(true)
   }
 
   function confirmFood() {
-    if (pending) setEntries(current => [...current, pending])
+    if (pending) setEntries(current => editingEntryId ? current.map(entry => entry.id === editingEntryId ? pending : entry) : [...current, pending])
     setModalOpen(false); resetForm()
   }
 
@@ -774,7 +800,7 @@ function App() {
             const mealCalories = group.reduce((sum, item) => sum + item.calories, 0)
             return <div className="meal-group" key={type}>
               <div className="meal-heading"><div className="meal-title"><span className="meal-dot" /> <strong>{type}</strong><small>{group.length} {group.length === 1 ? 'item' : 'itens'}</small></div><strong>{number(mealCalories)} kcal</strong></div>
-              {group.length ? group.map(item => <div className="food-row" key={item.id}><div className="food-symbol"><Apple size={17} /></div><div className="food-info"><strong>{item.name}</strong><small>{item.portion}</small></div><div className="food-macros"><span>{decimal(item.protein)}g <small>prot.</small></span><span>{decimal(item.carbs)}g <small>carb.</small></span><span>{decimal(item.fat)}g <small>gord.</small></span></div><strong className="food-calories">{number(item.calories)} <small>kcal</small></strong><button className="remove-button" onClick={() => removeFood(item.id)} aria-label={'Remover ' + item.name}><Trash2 size={15} /></button></div>) : <div className="empty-meal">Nenhum alimento registrado nesta refeição.</div>}
+              {group.length ? group.map(item => <div className="food-row" key={item.id}><div className="food-symbol"><Apple size={17} /></div><div className="food-info"><strong>{item.name}</strong><small>{item.portion}</small></div><div className="food-macros"><span>{decimal(item.protein)}g <small>prot.</small></span><span>{decimal(item.carbs)}g <small>carb.</small></span><span>{decimal(item.fat)}g <small>gord.</small></span></div><strong className="food-calories">{number(item.calories)} <small>kcal</small></strong><button type="button" className="remove-button" onClick={() => editDiaryFood(item)} aria-label={'Editar ' + item.name}><Pencil size={15} /></button><button type="button" className="remove-button" onClick={() => removeFood(item.id)} aria-label={'Remover ' + item.name}><Trash2 size={15} /></button></div>) : <div className="empty-meal">Nenhum alimento registrado nesta refeição.</div>}
               <button className="add-meal" onClick={() => { setMeal(type); setModalOpen(true) }}><Plus size={14} /> Adicionar alimento</button>
             </div>
           })}
@@ -851,7 +877,7 @@ function App() {
       </div>}
       {modalOpen && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { setModalOpen(false); resetForm() } }}>
         <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-          <div className="modal-header"><div><div className="eyebrow">DIÁRIO ALIMENTAR</div><h2 id="modal-title">Adicionar alimento</h2></div><button className="icon-button" onClick={() => { setModalOpen(false); resetForm() }} aria-label="Fechar"><X size={20} /></button></div>
+          <div className="modal-header"><div><div className="eyebrow">DIÁRIO ALIMENTAR</div><h2 id="modal-title">{editingEntryId ? 'Editar alimento registrado' : 'Adicionar alimento'}</h2></div><button className="icon-button" onClick={() => { setModalOpen(false); resetForm() }} aria-label="Fechar"><X size={20} /></button></div>
           <div className="mode-tabs">
             <button className={inputMode === 'manual' ? 'selected' : ''} onClick={() => setInputMode('manual')}><Plus size={15} /> Digitar</button>
             <button className={inputMode === 'search' ? 'selected' : ''} onClick={() => setInputMode('search')}><Search size={15} /> Pesquisar</button>
@@ -868,9 +894,9 @@ function App() {
               <div className="custom-food-library">
                 <strong>Meus alimentos</strong>
                 <small>Alimentos cadastrados por você, salvos para reutilizar.</small>
-                {customFoods.length > 0 ? <div className="catalog-results">{customFoods.filter(food => food.name.toLowerCase().includes(foodSearch.toLowerCase())).map(food => <button type="button" key={food.id} onClick={() => selectCustomFood(food)}><strong>{food.name}</strong><small>{decimal(food.calories)} kcal · P {decimal(food.protein)} g · C {decimal(food.carbs)} g · G {decimal(food.fat)} g por 100 g</small></button>)}</div> : <small>Você ainda não cadastrou alimentos próprios.</small>}
+                {customFoods.length > 0 ? <div className="catalog-results">{customFoods.filter(food => food.name.toLowerCase().includes(foodSearch.toLowerCase())).map(food => <div className="custom-food-item" key={food.id}><button type="button" className="custom-food-select" onClick={() => selectCustomFood(food)}><strong>{food.name}</strong><small>{decimal(food.calories)} kcal · P {decimal(food.protein)} g · C {decimal(food.carbs)} g · G {decimal(food.fat)} g por 100 g</small></button><div className="custom-food-actions"><button type="button" className="text-button" onClick={() => editCustomFood(food)} aria-label={'Editar ' + food.name}><Pencil size={14} /> Editar</button><button type="button" className="text-button" onClick={() => void deleteCustomFood(food.id)} aria-label={'Excluir ' + food.name}><Trash2 size={14} /> Excluir</button></div></div>)}</div> : <small>Você ainda não cadastrou alimentos próprios.</small>}
                 <div className="custom-food-form">
-                  <strong>Cadastrar novo alimento</strong>
+                  <strong>{customEditingId ? 'Editar alimento da biblioteca' : 'Cadastrar novo alimento'}</strong>
                   <label>Nome<input value={customFoodName} onChange={event => setCustomFoodName(event.target.value)} placeholder="Ex.: Proteína texturizada de soja" /></label>
                   <small>Informe os valores do rótulo ou da sua referência para 100 g.</small>
                   <div className="field-row four-fields">
@@ -879,7 +905,7 @@ function App() {
                     <label>Carboidratos<input type="number" min="0" step="0.1" value={customFoodCarbs} onChange={event => setCustomFoodCarbs(event.target.value)} placeholder="g" /></label>
                     <label>Gorduras<input type="number" min="0" step="0.1" value={customFoodFat} onChange={event => setCustomFoodFat(event.target.value)} placeholder="g" /></label>
                   </div>
-                  <button type="button" className="secondary-button" onClick={() => void saveCustomFood()} disabled={!customFoodName.trim() || customFoodCalories.trim() === ''}>Salvar na minha biblioteca</button>
+                  <div className="custom-food-form-actions"><button type="button" className="secondary-button" onClick={() => { setCustomEditingId(null); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat('') }}>Cancelar</button><button type="button" className="secondary-button" onClick={() => void saveCustomFood()} disabled={!customFoodName.trim() || customFoodCalories.trim() === ''}>{customEditingId ? 'Salvar alterações' : 'Salvar na minha biblioteca'}</button></div>
                 </div>
               </div>
               {nutritionSource && <div className="notice">{nutritionSource}</div>}
