@@ -484,7 +484,7 @@ function App() {
     }
     const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition
     if (!Recognition) {
-      setAuthMessage('A transcrição por voz não é compatível com este navegador. Use Digitar ou Pesquisar.')
+      setAuthMessage('A transcrição por voz não é compatível com este navegador. Use a aba Pesquisar.')
       return
     }
     try {
@@ -501,10 +501,10 @@ function App() {
         setAiTranscript(transcript)
         setName(transcript)
         setPortion('')
-        setInputMode('manual')
+        setInputMode('search')
         setAuthMessage('Transcrição preenchida no campo de alimento. Confira e informe a quantidade e os valores nutricionais, ou pesquise o alimento na TACO.')
       }
-      recognition.onerror = () => setAuthMessage('Não foi possível transcrever o áudio. Verifique a permissão do microfone ou use Digitar.')
+      recognition.onerror = () => setAuthMessage('Não foi possível transcrever o áudio. Verifique a permissão do microfone ou use a aba Pesquisar.')
       recognition.onend = () => setIsRecording(false)
       speechRecognitionRef.current = recognition
       recognition.start()
