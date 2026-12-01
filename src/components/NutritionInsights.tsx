@@ -66,6 +66,7 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
         if (!result) return
         const code = result.getText()
         controlsRef.current?.stop()
+        readerRef.current?.reset()
         setScanning(false)
         setCameraMessage('')
         void lookupBarcode(code)
@@ -117,11 +118,11 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
     </div>
     <article className="card barcode-card">
       <div className="history-card-heading"><div><strong><Barcode size={16}/> Ler código de barras pela câmera</strong><small>Aponte a câmera traseira para o código do produto</small></div></div>
-      {!scanning ? <button type="button" className="primary-button barcode-camera-button" onClick={() => void startBarcodeCamera()}><Barcode size={17}/> Abrir câmera e escanear</button> : <div className="barcode-scanner">
+      {!scanning && <button type="button" className="primary-button barcode-camera-button" onClick={() => void startBarcodeCamera()}><Barcode size={17}/> Abrir câmera e escanear</button>}
+      <div className="barcode-scanner" hidden={!scanning}>
         <video ref={videoRef} className="barcode-video" muted playsInline />
-        <p>Centralize o código de barras na imagem. A leitura será feita automaticamente.</p>
-        <button type="button" className="secondary-button" onClick={stopBarcodeCamera}>Cancelar leitura</button>
-      </div>}
+        {scanning && <><p>Centralize o código de barras na imagem. A leitura será feita automaticamente.</p><button type="button" className="secondary-button" onClick={stopBarcodeCamera}>Cancelar leitura</button></>}
+      </div>
       {cameraMessage && <p className="activity-message" role="status">{cameraMessage}</p>}
       {barcodeResult && <p className="activity-message" role="status">{barcodeResult}</p>}
       {foodResult && <div className="barcode-product"><strong>{foodResult.name}</strong><small>{foodResult.brand}</small><div>{foodResult.kcal} kcal · P {foodResult.protein} g · C {foodResult.carbs} g · G {foodResult.fat} g por 100 g</div></div>}
