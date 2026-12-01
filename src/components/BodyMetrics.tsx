@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Ruler, Scale, Target, Trash2 } from 'lucide-react'
+import { ImagePlus, Ruler, Scale, Target, Trash2, X } from 'lucide-react'
 import {
   CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
@@ -7,7 +7,7 @@ import {
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 
-type BodyRecord = { id: string; date: string; weight: number; waist: number | null; chest: number | null; hip: number | null; arm: number | null; thigh: number | null; note: string }
+type BodyRecord = { id: string; date: string; weight: number; waist: number | null; chest: number | null; hip: number | null; arm: number | null; thigh: number | null; note: string; photos?: string[] }
 type Period = '30' | '90' | 'all' | 'custom'
 type MeasureKey = 'waist' | 'chest' | 'hip' | 'arm' | 'thigh'
 
@@ -41,6 +41,11 @@ export default function BodyMetrics({ user }: { user: User | null }) {
   const [weightGoal, setWeightGoal] = useState('')
   const [goalDraft, setGoalDraft] = useState('')
   const [goalMessage, setGoalMessage] = useState('')
+  const [selectedPhotos, setSelectedPhotos] = useState<File[]>([])
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
+  const [photoMessage, setPhotoMessage] = useState('')
+  const [compareFirst, setCompareFirst] = useState('')
+  const [compareSecond, setCompareSecond] = useState('')
 
   useEffect(() => {
     let active = true
@@ -72,6 +77,21 @@ export default function BodyMetrics({ user }: { user: User | null }) {
   }, [user?.id])
 
   const sorted = useMemo(() => [...records].sort((a, b) => a.date.localeCompare(b.date)), [records])
+
+  useEffect(() => {
+    let active = true
+    const loadPhotoUrls = async () => {
+      if (!user || !supabase) { setPhotoUrls({}); return }
+      const paths = records.flatMap(record => (record.photos || []).map(path => ({ id: record.id + ':' + path, path })))
+      const entries = await Promise.all(paths.map(async item => {
+        const { data } = await supabase!.storage.from('body-progress-photos').createSignedUrl(item.path, 3600)
+        return data?.signedUrl ? [item.id, data.signedUrl] as const : null
+      }))
+      if (active) setPhotoUrls(Object.fromEntries(entries.filter((item): item is readonly [string, string] => item !== null)))
+    }
+    void loadPhotoUrls()
+    return () => { active = false }
+  }, [records, user?.id])
   const filtered = useMemo(() => {
     if (period === 'all') return sorted
     if (period === 'custom') return sorted.filter(item => item.date >= customStart && item.date <= customEnd)
@@ -107,9 +127,27 @@ export default function BodyMetrics({ user }: { user: User | null }) {
       setMessage('Informe um peso válido e medidas positivas, quando disponíveis.')
       return
     }
-    const record: BodyRecord = { id: crypto.randomUUID(), date, weight: parsedWeight, waist: values[0], chest: values[1], hip: values[2], arm: values[3], thigh: values[4], note: note.trim() }
+    const existing = records.find(item => item.date === date)
+    const record: BodyRecord = { id: existing?.id || crypto.randomUUID(), date, weight: parsedWeight, waist: values[0], chest: values[1], hip: values[2], arm: values[3], thigh: values[4], note: note.trim(), photos: existing?.photos || [] }
     try {
-      await persist([...records.filter(item => item.date !== date), record])
+      if (selectedPhotos.length && (!user || !supabase)) throw new Error('Entre na sua conta para armazenar fotos com segurança.')
+      const next = [...records.filter(item => item.date !== date), record]
+      await persist(next)
+      if (selectedPhotos.length && user && supabase) {
+        const uploaded: string[] = []
+        for (const file of selectedPhotos) {
+          if (!file.type.startsWith('image/')) throw new Error('Selecione apenas arquivos de imagem.')
+          if (file.size > 8 * 1024 * 1024) throw new Error('Cada foto deve ter no máximo 8 MB.')
+          const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+          const path = user.id + '/' + record.id + '/' + crypto.randomUUID() + '.' + extension
+          const { error } = await supabase.storage.from('body-progress-photos').upload(path, file, { contentType: file.type, upsert: false })
+          if (error) throw error
+          uploaded.push(path)
+        }
+        const withPhotos = { ...record, photos: [...(record.photos || []), ...uploaded] }
+        await persist([...next.filter(item => item.id !== record.id), withPhotos])
+      }
+      setSelectedPhotos([]); setPhotoMessage('')
       setWeight(''); setWaist(''); setChest(''); setHip(''); setArm(''); setThigh(''); setNote('')
       setMessage('Medição salva.')
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível salvar a medição.') }
@@ -147,8 +185,14 @@ export default function BodyMetrics({ user }: { user: User | null }) {
 
   async function remove(id: string) {
     if (!window.confirm('Excluir este registro corporal?')) return
-    try { await persist(records.filter(item => item.id !== id)); setMessage('Registro excluído.') }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível excluir o registro.') }
+    try {
+      const record = records.find(item => item.id === id)
+      if (user && supabase && record?.photos?.length) {
+        const { error } = await supabase.storage.from('body-progress-photos').remove(record.photos)
+        if (error) throw error
+      }
+      await persist(records.filter(item => item.id !== id)); setMessage('Registro excluído.')
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Não foi possível excluir o registro.') }
   }
 
   const chartData = filtered.map(item => ({ ...item, label: new Date(item.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }) }))
@@ -195,6 +239,23 @@ export default function BodyMetrics({ user }: { user: User | null }) {
       </div>
     </section>
 
+    <section className="body-photo-section">
+      <div className="dashboard-heading"><div><div className="eyebrow">REGISTRO VISUAL</div><h2>Fotos da evolução</h2><p>Adicione fotos em cada medição e compare diferentes momentos.</p></div></div>
+      {!user && <p className="integration-note">Entre na sua conta para enviar fotos. Elas ficam armazenadas de forma privada.</p>}
+      {sorted.some(item => item.photos?.length) ? <div className="body-photo-gallery">{[...sorted].reverse().filter(item => item.photos?.length).map(record => <article className="card body-photo-date-group" key={record.id}>
+        <div className="history-card-heading"><div><strong>{formatDate(record.date)}</strong><small>{formatNumber(record.weight, 2)} kg · {(record.photos || []).length} fotos</small></div></div>
+        <div className="body-photo-grid">{(record.photos || []).map(path => <div className="body-photo-thumb" key={path}><img src={photoUrls[record.id + ':' + path] || ''} alt={'Foto corporal de ' + formatDate(record.date)} loading="lazy"/><a href={photoUrls[record.id + ':' + path] || undefined} target="_blank" rel="noreferrer">Abrir foto</a></div>)}</div>
+      </article>)}</div> : <div className="card body-photo-empty">Suas fotos aparecerão aqui, agrupadas pela data de cada medição.</div>}
+      {sorted.filter(item => item.photos?.length).length >= 2 && <section className="card body-photo-compare">
+        <strong>Comparar evolução</strong>
+        <div className="body-photo-compare-controls">
+          <label>Primeira data<select value={compareFirst} onChange={event => setCompareFirst(event.target.value)}><option value="">Selecione</option>{sorted.filter(item => item.photos?.length).map(item => <option key={item.id} value={item.id}>{formatDate(item.date)}</option>)}</select></label>
+          <label>Segunda data<select value={compareSecond} onChange={event => setCompareSecond(event.target.value)}><option value="">Selecione</option>{sorted.filter(item => item.photos?.length).map(item => <option key={item.id} value={item.id}>{formatDate(item.date)}</option>)}</select></label>
+        </div>
+        {compareFirst && compareSecond && compareFirst !== compareSecond && <div className="body-photo-comparison">{[compareFirst, compareSecond].map(id => { const item = records.find(record => record.id === id); return item ? <div key={id}><strong>{formatDate(item.date)} · {formatNumber(item.weight, 2)} kg</strong><div className="body-photo-grid">{(item.photos || []).map(path => <img key={path} src={photoUrls[item.id + ':' + path] || ''} alt={'Comparação corporal de ' + formatDate(item.date)}/>)}</div></div> : null })}</div>}
+      </section>}
+    </section>
+
     <div className="body-metrics-layout">
       <form className="card body-metrics-form" onSubmit={save}>
         <strong><Scale size={16}/> Registrar medição</strong>
@@ -208,6 +269,8 @@ export default function BodyMetrics({ user }: { user: User | null }) {
           <label>Coxa, cm<input type="number" min="1" step="0.1" value={thigh} onChange={event => setThigh(event.target.value)} placeholder="Opcional"/></label>
         </div>
         <label>Observação<input value={note} onChange={event => setNote(event.target.value)} placeholder="Ex.: ao acordar, antes do café"/></label>
+        <label className="body-photo-upload"><span><ImagePlus size={15}/> Fotos deste registro</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={!user} onChange={event => setSelectedPhotos(Array.from(event.target.files || []))}/><small>{selectedPhotos.length ? selectedPhotos.length + ' foto(s) selecionada(s)' : 'Você pode selecionar várias fotos, até 8 MB cada.'}</small></label>
+        {selectedPhotos.length > 0 && <div className="body-photo-selected">{selectedPhotos.map((file, index) => <span key={file.name + index}>{file.name}<button type="button" onClick={() => setSelectedPhotos(items => items.filter((_, i) => i !== index))} aria-label="Remover foto selecionada"><X size={13}/></button></span>)}</div>}
         <button className="primary-button" type="submit">Salvar medição</button>
         {message && <small className="activity-message" role="status">{message}</small>}
       </form>
