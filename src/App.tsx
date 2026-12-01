@@ -3,10 +3,10 @@ import type { FormEvent } from 'react'
 import {
   Activity, Apple, ArrowUpRight, AudioLines, Camera, Check,
   ChevronDown, CircleHelp, Flame, Leaf, Moon, Plus, Search, Settings2,
-  Sun, Target, Trash2, Utensils, X
+  Sun, Target, Trash2, Utensils, X, Dumbbell, Footprints, Watch, Apple as AppleIcon
 } from 'lucide-react'
 import { goals, mealTypes } from './data'
-import type { FoodEntry, MealType } from './types'
+import type { ActivityEntry, FoodEntry, MealType, IntegrationConnection } from './types'
 import { loadEntries, saveEntries } from './storage'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import type { User } from '@supabase/supabase-js'
@@ -87,6 +87,16 @@ function App() {
   const [aiTranscript, setAiTranscript] = useState('')
   const [isRecording, setIsRecording] = useState(false)
   const [photoName, setPhotoName] = useState('')
+  const [activities, setActivities] = useState<ActivityEntry[]>([])
+  const [integrationConnections, setIntegrationConnections] = useState<IntegrationConnection[]>([])
+  const [activityType, setActivityType] = useState('Musculação')
+  const [activityTitle, setActivityTitle] = useState('')
+  const [activityDate, setActivityDate] = useState(() => localDateKey(new Date()))
+  const [activityDuration, setActivityDuration] = useState('')
+  const [activityCalories, setActivityCalories] = useState('')
+  const [activityDistance, setActivityDistance] = useState('')
+  const [activityMessage, setActivityMessage] = useState('')
+  const [activityBusy, setActivityBusy] = useState(false)
   const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
 
 
@@ -142,6 +152,30 @@ function App() {
         setCustomFoods(Array.isArray(parsed) ? parsed : [])
       } catch { setCustomFoods([]) }
     } else setCustomFoods([])
+  }, [user?.id])
+
+  useEffect(() => {
+    let active = true
+    async function restoreActivities() {
+      if (!user) {
+        try {
+          const raw = localStorage.getItem('macrotrack_activities_guest')
+          const parsed = raw ? JSON.parse(raw) : []
+          if (active) setActivities(Array.isArray(parsed) ? parsed : [])
+        } catch { if (active) setActivities([]) }
+        setIntegrationConnections([])
+        return
+      }
+      try {
+        const service = await import('./services/integrations')
+        const [saved, connections] = await Promise.all([service.fetchActivityEntries(), service.fetchIntegrationConnections()])
+        if (active) { setActivities(saved); setIntegrationConnections(connections) }
+      } catch (error) {
+        if (active) setActivityMessage(error instanceof Error ? error.message : 'Não foi possível carregar as atividades.')
+      }
+    }
+    void restoreActivities()
+    return () => { active = false }
   }, [user?.id])
 
   const storageKey = user ? 'user:' + user.id : 'guest'
@@ -402,6 +436,42 @@ function App() {
     setModalOpen(false); resetForm()
   }
 
+  async function addActivity(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const minutes = Number(activityDuration)
+    const kcal = activityCalories.trim() ? Number(activityCalories) : null
+    const km = activityDistance.trim() ? Number(activityDistance) : null
+    if (!activityTitle.trim() || !Number.isFinite(minutes) || minutes <= 0 ||
+      (kcal !== null && (!Number.isFinite(kcal) || kcal < 0)) ||
+      (km !== null && (!Number.isFinite(km) || km < 0))) {
+      setActivityMessage('Informe uma descrição e duração válida. Calorias e distância são opcionais.')
+      return
+    }
+    const entry: ActivityEntry = {
+      id: crypto.randomUUID(), source: 'manual', activityType, title: activityTitle.trim(),
+      occurredAt: new Date(activityDate + 'T12:00:00').toISOString(),
+      durationSeconds: Math.round(minutes * 60), calories: kcal, distanceMeters: km === null ? null : km * 1000,
+    }
+    setActivityBusy(true)
+    setActivityMessage('')
+    try {
+      if (user) {
+        const service = await import('./services/integrations')
+        await service.upsertActivityEntries([entry])
+      } else {
+        localStorage.setItem('macrotrack_activities_guest', JSON.stringify([entry, ...activities]))
+      }
+      setActivities(current => [entry, ...current])
+      setActivityTitle('')
+      setActivityDuration('')
+      setActivityCalories('')
+      setActivityDistance('')
+      setActivityMessage(user ? 'Atividade salva na sua conta.' : 'Atividade salva neste dispositivo.')
+    } catch (error) {
+      setActivityMessage(error instanceof Error ? error.message : 'Não foi possível salvar a atividade.')
+    } finally { setActivityBusy(false) }
+  }
+
   function removeFood(id: string) {
     setEntries(current => current.filter(item => item.id !== id))
     if (user) void import('./services/foodEntries').then(({ deleteCloudEntry }) => deleteCloudEntry(id))
@@ -445,6 +515,7 @@ function App() {
           <a className="nav-item active" href="#"><Utensils size={18} /> Diário alimentar</a>
           <a className="nav-item" href="#resumo"><Activity size={18} /> Meu progresso</a>
           <a className="nav-item" href="#metas"><Target size={18} /> Minhas metas</a>
+          <a className="nav-item" href="#atividades"><Dumbbell size={18} /> Atividades físicas</a>
         </nav>
         <div className="sidebar-bottom">
           <div className="tip-card"><span className="tip-icon"><Leaf size={17} /></span><strong>Pequenos hábitos, grandes resultados.</strong><p>A consistência importa mais que a perfeição.</p></div>
@@ -538,6 +609,39 @@ function App() {
             </div>
           </div>
           {undatedEntries.length > 0 && <p className="undated-note">{undatedEntries.length} registros antigos não possuem data salva. Eles foram preservados, mas não entram nas métricas históricas até que uma data seja atribuída.</p>}
+        </section>
+
+        <section className="activity-section" id="atividades">
+          <div className="section-heading activity-heading"><div><div className="eyebrow">MOVIMENTO E TREINOS</div><h2>Atividades físicas</h2></div><span className="activity-count">{activities.length} atividades</span></div>
+          <div className="activity-layout">
+            <form className="card activity-form" onSubmit={addActivity}>
+              <strong>Registrar atividade</strong>
+              <p>Adicione treinos, caminhadas e outras atividades manualmente.</p>
+              <div className="activity-fields">
+                <label>Tipo<select value={activityType} onChange={event => setActivityType(event.target.value)}><option>Musculação</option><option>Caminhada</option><option>Corrida</option><option>Ciclismo</option><option>Natação</option><option>Esporte</option><option>Outro</option></select></label>
+                <label>Descrição<input value={activityTitle} onChange={event => setActivityTitle(event.target.value)} placeholder="Ex.: Treino de peito e tríceps" required /></label>
+                <div className="activity-field-row"><label>Data<input type="date" value={activityDate} onChange={event => setActivityDate(event.target.value)} required /></label><label>Duração (min)<input type="number" min="1" step="1" value={activityDuration} onChange={event => setActivityDuration(event.target.value)} placeholder="60" required /></label></div>
+                <div className="activity-field-row"><label>Calorias gastas, opcional<input type="number" min="0" step="1" value={activityCalories} onChange={event => setActivityCalories(event.target.value)} placeholder="kcal" /></label><label>Distância em km, opcional<input type="number" min="0" step="0.01" value={activityDistance} onChange={event => setActivityDistance(event.target.value)} placeholder="km" /></label></div>
+              </div>
+              <button className="primary-button" type="submit" disabled={activityBusy}>{activityBusy ? 'Salvando...' : 'Salvar atividade'}</button>
+              {activityMessage && <small className="activity-message" role="status">{activityMessage}</small>}
+            </form>
+            <div className="card activity-history">
+              <div className="activity-history-heading"><strong>Histórico recente</strong><small>Registros manuais e sincronizados</small></div>
+              {activities.length ? <div className="activity-list">{activities.slice(0, 8).map(item => <div className="activity-item" key={item.id}><span className="activity-symbol">{item.activityType.toLowerCase().includes('caminhada') || item.activityType.toLowerCase().includes('corrida') ? <Footprints size={17} /> : <Dumbbell size={17} />}</span><div className="activity-item-info"><strong>{item.title}</strong><small>{item.activityType} · {new Date(item.occurredAt).toLocaleDateString('pt-BR')} · {Math.round((item.durationSeconds ?? 0) / 60)} min</small></div><span className="activity-source">{item.source === 'manual' ? 'Manual' : item.source}</span></div>)}</div> : <div className="activity-empty">Nenhuma atividade registrada ainda.</div>}
+            </div>
+          </div>
+          <div className="integration-panel">
+            <div className="integration-heading"><div><strong>Integrações</strong><small>Conexões disponíveis e planejadas</small></div><span>Sem autorização externa configurada</span></div>
+            <div className="integration-grid">
+              {[{ id: 'hevy', name: 'Hevy', detail: 'Treinos e exercícios', icon: <Dumbbell size={18} /> }, { id: 'wellhub', name: 'Wellhub', detail: 'Check-ins e atividades', icon: <Activity size={18} /> }, { id: 'health_connect', name: 'Health Connect', detail: 'Dados de saúde Android', icon: <Watch size={18} /> }, { id: 'apple_health', name: 'Apple Health', detail: 'Dados de saúde iPhone', icon: <AppleIcon size={18} /> }].map(provider => {
+                const connection = integrationConnections.find(item => item.provider === provider.id)
+                const connected = connection?.status === 'connected'
+                return <div className="integration-item" key={provider.id}><span className="integration-icon">{provider.icon}</span><div><strong>{provider.name}</strong><small>{provider.detail}</small></div><span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Em preparação'}</span></div>
+              })}
+            </div>
+            <p className="integration-note">As integrações ainda não acessam suas contas. Registre as atividades manualmente por enquanto. Nenhum serviço será marcado como conectado sem autenticação real.</p>
+          </div>
         </section>
 
         <section className="section-heading" id="metas"><div><div className="eyebrow">ACOMPANHAMENTO</div><h2>Seu diário alimentar</h2></div><button className="primary-button" onClick={() => setModalOpen(true)}><Plus size={17} /> Adicionar alimento</button></section>
