@@ -499,6 +499,38 @@ function App() {
     finally { setAuthBusy(false) }
   }
 
+  async function registerPasskey() {
+    if (!supabase || !user) return
+    setAuthBusy(true)
+    setAuthMessage('')
+    try {
+      const { data, error } = await supabase.auth.registerPasskey()
+      if (error) throw error
+      setAuthMessage(data?.friendly_name
+        ? 'Biometria cadastrada com sucesso: ' + data.friendly_name + '.'
+        : 'Biometria cadastrada com sucesso neste dispositivo.')
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : 'Não foi possível cadastrar a biometria.')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
+  async function signInWithPasskey() {
+    if (!supabase) return
+    setAuthBusy(true)
+    setAuthMessage('')
+    try {
+      const { error } = await supabase.auth.signInWithPasskey()
+      if (error) throw error
+      setAuthMessage('Acesso realizado com biometria.')
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : 'Não foi possível entrar com biometria.')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
   async function signOut() {
     if (!supabase) return
     const { error } = await supabase.auth.signOut()
@@ -536,12 +568,13 @@ function App() {
         </header>
 
         <section className="account-panel card">
-          {user ? <div className="account-row"><div><strong>Conta conectada</strong><small>{user.email} · {cloudStatus}</small></div><div className="account-actions"><button className="secondary-button" onClick={() => setSyncAttempt(value => value + 1)}>Sincronizar agora</button><button className="secondary-button" onClick={signOut}>Sair</button></div></div> : <div className="account-content">
+          {user ? <div className="account-row"><div><strong>Conta conectada</strong><small>{user.email} · {cloudStatus}</small></div><div className="account-actions"><button className="secondary-button" onClick={() => void registerPasskey()} disabled={authBusy}>{authBusy ? 'Aguarde...' : 'Cadastrar biometria'}</button><button className="secondary-button" onClick={() => setSyncAttempt(value => value + 1)}>Sincronizar agora</button><button className="secondary-button" onClick={signOut}>Sair</button></div></div> : <div className="account-content">
             <div><strong>Sincronize seus dados com segurança</strong><p>Entre ou crie uma conta para manter seu diário disponível em outros dispositivos.</p></div>
             {isSupabaseConfigured && <form className="auth-form" onSubmit={submitAuth}>
               <input type="email" autoComplete="email" required placeholder="Seu e-mail" value={email} onChange={event => setEmail(event.target.value)} />
               <input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} minLength={6} required placeholder="Senha, mínimo de 6 caracteres" value={password} onChange={event => setPassword(event.target.value)} />
               <button className="primary-button" disabled={authBusy}>{authBusy ? 'Aguarde...' : authMode === 'login' ? 'Entrar' : 'Criar conta'}</button>
+              {authMode === 'login' && <button type="button" className="secondary-button" onClick={() => void signInWithPasskey()} disabled={authBusy}>Entrar com biometria</button>}
               <button type="button" className="text-button" onClick={() => { setAuthMode(authMode === 'login' ? 'signup' : 'login'); setAuthMessage('') }}>{authMode === 'login' ? 'Ainda não tem conta? Cadastre-se' : 'Já tem conta? Entrar'}</button>
             </form>}
           </div>}
