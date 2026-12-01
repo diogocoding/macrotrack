@@ -51,3 +51,17 @@ npm run dev
 ```
 
 Os dados nutricionais são referências para registro alimentar e não substituem orientação nutricional individualizada.
+
+
+## Integração com Hevy
+
+A sincronização pessoal usa a API oficial do Hevy, disponível para contas Hevy Pro. A chave é usada exclusivamente em uma função de servidor Vercel e nunca deve ser adicionada ao frontend, ao GitHub ou enviada pelo chat.
+
+Configure no ambiente Production da Vercel:
+
+- `HEVY_API_KEY`: chave pessoal gerada em https://hevy.com/settings?developer.
+- `HEVY_ALLOWED_EMAIL`: endereço exato usado para entrar no MacroTrack. A função compara esse endereço com o usuário autenticado no Supabase e restringe a chave pessoal a essa conta.
+
+A função `/api/hevy/sync` importa os treinos concluídos, registra o ID externo para evitar duplicações e grava os dados respeitando as políticas RLS do Supabase. A importação atual consulta até 100 treinos por execução. A API do Hevy é experimental e pode mudar.
+
+Não compartilhe a chave pessoal. Para transformar o MacroTrack em um produto para múltiplos usuários, substitua essa chave pessoal por uma aplicação OAuth aprovada pelo Hevy.
