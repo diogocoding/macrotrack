@@ -203,20 +203,53 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const metadata = user?.user_metadata?.macrotrack_goals
-    if (metadata && typeof metadata === 'object') {
-      const next = { calories: Number(metadata.calories) || goals.calories, protein: Number(metadata.protein) || goals.protein, carbs: Number(metadata.carbs) || goals.carbs, fat: Number(metadata.fat) || goals.fat }
-      setMacroGoals(next); setGoalDraft(next)
-    } else if (!user) {
+    let active = true
+    async function restorePersonalSettings() {
+      let guestGoals: typeof goals | null = null
+      let guestFoods: CustomFood[] = []
       try {
-        const saved = localStorage.getItem('macrotrack_goals_guest')
-        const parsed = saved ? JSON.parse(saved) : null
-        const next = parsed ? { calories: Number(parsed.calories) || goals.calories, protein: Number(parsed.protein) || goals.protein, carbs: Number(parsed.carbs) || goals.carbs, fat: Number(parsed.fat) || goals.fat } : goals
-        setMacroGoals(next); setGoalDraft(next)
-      } catch { setMacroGoals(goals); setGoalDraft(goals) }
-    } else {
-      setMacroGoals(goals); setGoalDraft(goals)
+        const savedGoals = localStorage.getItem('macrotrack_goals_guest')
+        const parsedGoals = savedGoals ? JSON.parse(savedGoals) : null
+        if (parsedGoals && typeof parsedGoals === 'object') {
+          guestGoals = {
+            calories: Number(parsedGoals.calories) || goals.calories,
+            protein: Number(parsedGoals.protein) || goals.protein,
+            carbs: Number(parsedGoals.carbs) || goals.carbs,
+            fat: Number(parsedGoals.fat) || goals.fat,
+          }
+        }
+        const savedFoods = localStorage.getItem('macrotrack_custom_foods_guest')
+        const parsedFoods = savedFoods ? JSON.parse(savedFoods) : []
+        if (Array.isArray(parsedFoods)) guestFoods = parsedFoods
+      } catch {
+        guestGoals = null
+        guestFoods = []
+      }
+
+      const accountGoals = user?.user_metadata?.macrotrack_goals
+      const accountFoods = user?.user_metadata?.macrotrack_custom_foods
+      const nextGoals = accountGoals && typeof accountGoals === 'object'
+        ? { calories: Number(accountGoals.calories) || goals.calories, protein: Number(accountGoals.protein) || goals.protein, carbs: Number(accountGoals.carbs) || goals.carbs, fat: Number(accountGoals.fat) || goals.fat }
+        : guestGoals ?? goals
+      const nextFoods = Array.isArray(accountFoods) ? accountFoods : guestFoods
+
+      if (user && supabase) {
+        const metadataUpdate: Record<string, unknown> = {}
+        if (!accountGoals && guestGoals) metadataUpdate.macrotrack_goals = guestGoals
+        if (!Array.isArray(accountFoods) && guestFoods.length) metadataUpdate.macrotrack_custom_foods = guestFoods
+        if (Object.keys(metadataUpdate).length) {
+          const { error } = await supabase.auth.updateUser({ data: metadataUpdate })
+          if (error && active) setAuthMessage('Não foi possível importar suas configurações de visitante: ' + error.message)
+        }
+      }
+      if (active) {
+        setMacroGoals(nextGoals)
+        setGoalDraft(nextGoals)
+        setCustomFoods(nextFoods)
+      }
     }
+    void restorePersonalSettings()
+    return () => { active = false }
   }, [user?.id])
 
   useEffect(() => {
@@ -230,18 +263,6 @@ function App() {
       .finally(() => { if (active) setCatalogLoading(false) })
     return () => { active = false }
   }, [inputMode, foodCatalog.length])
-
-  useEffect(() => {
-    const savedFoods = user?.user_metadata?.macrotrack_custom_foods
-    if (Array.isArray(savedFoods)) setCustomFoods(savedFoods)
-    else if (!user) {
-      try {
-        const saved = localStorage.getItem('macrotrack_custom_foods_guest')
-        const parsed = saved ? JSON.parse(saved) : []
-        setCustomFoods(Array.isArray(parsed) ? parsed : [])
-      } catch { setCustomFoods([]) }
-    } else setCustomFoods([])
-  }, [user?.id])
 
   useEffect(() => {
     let active = true
@@ -258,9 +279,21 @@ function App() {
       try {
         const service = await import('./services/integrations')
         const [saved, connections] = await Promise.all([service.fetchActivityEntries(), service.fetchIntegrationConnections()])
-        if (active) { setActivities(saved); setIntegrationConnections(connections) }
+        let guestActivities: ActivityEntry[] = []
+        try {
+          const raw = localStorage.getItem('macrotrack_activities_guest')
+          const parsed = raw ? JSON.parse(raw) : []
+          if (Array.isArray(parsed)) guestActivities = parsed.filter((item): item is ActivityEntry => item && item.source === 'manual' && typeof item.id === 'string')
+        } catch { guestActivities = [] }
+        const savedIds = new Set(saved.map(item => item.id))
+        const missingGuestActivities = guestActivities.filter(item => !savedIds.has(item.id))
+        if (missingGuestActivities.length) await service.upsertActivityEntries(missingGuestActivities)
+        if (active) {
+          setActivities([...saved, ...missingGuestActivities].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)))
+          setIntegrationConnections(connections)
+        }
       } catch (error) {
-        if (active) setActivityMessage(error instanceof Error ? error.message : 'Não foi possível carregar as atividades.')
+        if (active) setActivityMessage(error instanceof Error ? error.message : 'Não foi possível carregar ou importar as atividades.')
       }
     }
     void restoreActivities()
@@ -275,8 +308,18 @@ function App() {
     async function restoreEntries() {
       try {
         const saved = await loadEntries(storageKey)
+        let restored = saved ?? []
+        if (user) {
+          const guestEntries = await loadEntries('guest') ?? []
+          const merged = new Map(restored.map(item => [item.id, item]))
+          guestEntries.forEach(item => {
+            if (!merged.has(item.id)) merged.set(item.id, item)
+          })
+          restored = Array.from(merged.values()).sort((a, b) => Date.parse(b.consumedAt ?? '') - Date.parse(a.consumedAt ?? ''))
+          await saveEntries(restored, storageKey)
+        }
         if (!active) return
-        setEntries(saved ?? [])
+        setEntries(restored)
         setLoadedStorageKey(storageKey)
         setStorageAvailable(true)
       } catch (error) {
