@@ -897,11 +897,6 @@ function App() {
           </div>
           {inputMode === 'audio' || inputMode === 'photo' ? <div className="upload-panel"><div className="upload-icon">{inputMode === 'audio' ? <AudioLines size={25} /> : <Camera size={25} />}</div><strong>{inputMode === 'audio' ? 'Registre sua refeição falando' : 'Use uma foto como referência'}</strong><p>{inputMode === 'audio' ? 'A transcrição usa o recurso de reconhecimento de voz do navegador, quando disponível. Ela preenche o campo de alimento, mas não calcula os macros automaticamente.' : 'A foto fica apenas como referência visual. Sem serviço de IA pago, o aplicativo não identifica os alimentos automaticamente. Use Pesquisar ou Digitar para registrar a refeição.'}</p>{inputMode === 'audio' && <button type="button" className={isRecording ? 'record-button recording' : 'primary-button'} onClick={() => isRecording ? stopAudioRecording() : startAudioRecording()}>{isRecording ? 'Parar de ouvir' : 'Falar alimento'}</button>}{inputMode === 'photo' && <label className="secondary-button">Selecionar foto<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => { const file = event.target.files?.[0]; if (file) setPhotoName(file.name); event.currentTarget.value = '' }} /></label>}{photoName && <div className="notice">Foto selecionada: {photoName}. Use as abas Pesquisar ou Digitar para registrar os alimentos e conferir os macros.</div>}{aiTranscript && <div className="notice"><strong>Texto reconhecido:</strong> {aiTranscript}</div>}<div className="notice">Nenhuma chamada à API paga é feita por esses recursos. O reconhecimento de voz depende do suporte e das condições do navegador.</div></div>: <div className="form-fields">
             {inputMode === 'search' && <div className="catalog-panel">
-              <label>Pesquisar na Tabela TACO<input value={foodSearch} onChange={event => setFoodSearch(event.target.value)} placeholder="Ex.: arroz branco, frango, banana" /></label>
-              <div className="catalog-results">{catalogLoading && <small>Carregando base de alimentos...</small>}
-                {foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).slice(0, 8).map(food => <button type="button" key={food.id} onClick={() => void selectCatalogFood(food.id)}><strong>{food.description}</strong><small>{food.category}</small></button>)}
-                {!catalogLoading && foodSearch && foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).length === 0 && <small>Nenhum alimento encontrado.</small>}
-              </div>
               <div className="custom-food-library">
                 <strong>Meus alimentos</strong>
                 <small>Alimentos cadastrados por você, salvos para reutilizar.</small>
@@ -918,6 +913,11 @@ function App() {
                   </div>
                   <div className="custom-food-form-actions"><button type="button" className="secondary-button" onClick={() => { setCustomEditingId(null); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat('') }}>Cancelar</button><button type="button" className="secondary-button" onClick={() => void saveCustomFood()} disabled={!customFoodName.trim() || customFoodCalories.trim() === ''}>{customEditingId ? 'Salvar alterações' : 'Salvar na minha biblioteca'}</button></div>
                 </div>
+              </div>
+              <label>Pesquisar na Tabela TACO<input value={foodSearch} onChange={event => setFoodSearch(event.target.value)} placeholder="Ex.: arroz branco, frango, banana" /></label>
+              <div className="catalog-results">{catalogLoading && <small>Carregando base de alimentos...</small>}
+                {foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).slice(0, 8).map(food => <button type="button" key={food.id} onClick={() => void selectCatalogFood(food.id)}><strong>{food.description}</strong><small>{food.category}</small></button>)}
+                {!catalogLoading && foodSearch && foodCatalog.filter(food => food.description.toLowerCase().includes(foodSearch.toLowerCase())).length === 0 && <small>Nenhum alimento encontrado.</small>}
               </div>
               {nutritionSource && <div className="notice">{nutritionSource}</div>}
             </div>}
