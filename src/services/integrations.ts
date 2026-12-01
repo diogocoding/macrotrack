@@ -62,6 +62,51 @@ export async function upsertActivityEntries(entries: ActivityEntry[]): Promise<v
   if (error) throw error
 }
 
+export async function updateManualActivityEntry(entry: ActivityEntry): Promise<void> {
+  if (entry.source !== 'manual') throw new Error('Somente atividades manuais podem ser editadas.')
+  const client = requireSupabase()
+  const { data: { user }, error: userError } = await client.auth.getUser()
+  if (userError) throw userError
+  if (!user) throw new Error('Entre na sua conta para editar atividades.')
+
+  const { data, error } = await client
+    .from('activity_entries')
+    .update({
+      activity_type: entry.activityType,
+      title: entry.title,
+      occurred_at: entry.occurredAt,
+      duration_seconds: entry.durationSeconds ?? null,
+      distance_meters: entry.distanceMeters ?? null,
+      calories: entry.calories ?? null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', entry.id)
+    .eq('user_id', user.id)
+    .eq('source', 'manual')
+    .select('id')
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error('Atividade não encontrada ou não pode ser editada.')
+}
+
+export async function deleteManualActivityEntry(id: string): Promise<void> {
+  const client = requireSupabase()
+  const { data: { user }, error: userError } = await client.auth.getUser()
+  if (userError) throw userError
+  if (!user) throw new Error('Entre na sua conta para excluir atividades.')
+
+  const { data, error } = await client
+    .from('activity_entries')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .eq('source', 'manual')
+    .select('id')
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error('Atividade não encontrada ou não pode ser excluída.')
+}
+
 export async function fetchIntegrationConnections(): Promise<IntegrationConnection[]> {
   const client = requireSupabase()
   const { data: { user }, error: userError } = await client.auth.getUser()
