@@ -27,7 +27,7 @@ export async function fetchCloudEntries(): Promise<FoodEntry[]> {
   if (error) throw error
   return (data as (FoodEntryRow & { consumed_at: string | null })[]).map(({ id, name, portion, calories, protein, carbs, fat, meal, consumed_at, updated_at }) => ({
     id, name, portion, calories: Number(calories), protein: Number(protein),
-    carbs: Number(carbs), fat: Number(fat), meal, consumedAt: consumed_at, updatedAt: updated_at,
+    carbs: Number(carbs), fat: Number(fat), meal, consumedAt: consumed_at ?? created_at, updatedAt: updated_at,
   }))
 }
 
