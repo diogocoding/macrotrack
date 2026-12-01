@@ -10,7 +10,6 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
   const [scanning, setScanning] = useState(false)
   const [cameraMessage, setCameraMessage] = useState('')
   const videoRef = useRef<HTMLVideoElement>(null)
-  const readerRef = useRef<BrowserMultiFormatReader | null>(null)
   const controlsRef = useRef<{ stop: () => void } | null>(null)
   const [barcodeResult, setBarcodeResult] = useState('')
   const [foodResult, setFoodResult] = useState<{name:string; brand:string; kcal:number; protein:number; carbs:number; fat:number} | null>(null)
@@ -58,18 +57,19 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
     setFoodResult(null)
     setScanning(true)
     const reader = new BrowserMultiFormatReader()
-    readerRef.current = reader
+    let codeDetected = false
     try {
       const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, result => {
         if (!result) return
         const code = result.getText()
+        codeDetected = true
         controlsRef.current?.stop()
-        readerRef.current?.reset()
         setScanning(false)
         setCameraMessage('')
         void lookupBarcode(code)
       })
       controlsRef.current = controls
+      if (codeDetected) controls.stop()
     } catch (error) {
       setScanning(false)
       setCameraMessage(error instanceof Error ? error.message : 'Não foi possível acessar a câmera. Verifique a permissão do navegador.')
@@ -79,14 +79,12 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
   function stopBarcodeCamera() {
     controlsRef.current?.stop()
     controlsRef.current = null
-    readerRef.current?.reset()
     setScanning(false)
     setCameraMessage('')
   }
 
   useEffect(() => () => {
     controlsRef.current?.stop()
-    readerRef.current?.reset()
   }, [])
 
   return <section className="nutrition-insights-section">
