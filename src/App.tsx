@@ -961,10 +961,6 @@ function App() {
       <aside className="sidebar">
         <a className="brand" href="#"><span className="brand-mark"><Activity size={21} /></span><span>macro<span className="brand-accent">track</span></span></a>
         <div className="side-label">MENU PRINCIPAL</div>
-        <nav className="nav-list" aria-label="Seções do MacroTrack">
-          <button type="button" className={activeTab === "food" ? "nav-item active" : "nav-item"} onClick={() => setActiveTab("food")}><Utensils size={18} /> Alimentação</button>
-          <button type="button" className={activeTab === "exercise" ? "nav-item active" : "nav-item"} onClick={() => setActiveTab("exercise")}><Dumbbell size={18} /> Exercícios</button>
-        </nav>
         <div className="sidebar-bottom">
           <div className="tip-card"><span className="tip-icon"><Leaf size={17} /></span><strong>Pequenos hábitos, grandes resultados.</strong><p>A consistência importa mais que a perfeição.</p></div>
           <button type="button" className="nav-item settings-button" onClick={() => { setGoalDraft(macroGoals); setProfileOpen(true) }}><Settings2 size={18} /> Configurações</button>
@@ -993,11 +989,6 @@ function App() {
             </div>
           </div>
         </header>
-
-        <nav className="mobile-section-nav" aria-label="Seções do MacroTrack">
-          <button type="button" className={activeTab === 'food' ? 'mobile-section-tab active' : 'mobile-section-tab'} onClick={() => setActiveTab('food')}><Utensils size={17} /> Alimentação</button>
-          <button type="button" className={activeTab === 'exercise' ? 'mobile-section-tab active' : 'mobile-section-tab'} onClick={() => setActiveTab('exercise')}><Dumbbell size={17} /> Exercícios</button>
-        </nav>
 
         {!user && <section className="account-panel card">
           <div className="account-content">
@@ -1081,6 +1072,7 @@ function App() {
         </section>
 
         <NutritionInsights entries={datedEntries} goals={macroGoals} />
+        <BodyMetrics user={user} />
 
         <section className="section-heading" id="metas"><div><div className="eyebrow">ACOMPANHAMENTO</div><h2>Seu diário alimentar</h2></div><button className="primary-button" onClick={() => setModalOpen(true)}><Plus size={17} /> Adicionar alimento</button></section>
 
@@ -1167,9 +1159,6 @@ function App() {
             <p className="integration-note">Você já pode usar o conector Hevy no ChatGPT para consultar e analisar seus treinos aqui na conversa. A conexão dentro do MacroTrack não está ativa. A documentação da Hevy proíbe importar treinos para outro aplicativo de acompanhamento, então mantive a sincronização desativada. O botão acima abre sua conta Hevy.</p>
           </div>
         </section>
-        <BodyMetrics user={user} />
-
-
           </>
         )}
         <footer className="footer-note">{!storageReady ? "Carregando seu diário..." : storageAvailable ? user ? cloudStatus + " Seus registros também ficam disponíveis offline neste dispositivo." : "Seus registros são salvos neste dispositivo e continuam disponíveis offline. Entre para ativar a sincronização na nuvem." : "Não foi possível acessar o armazenamento local. Seus registros podem não ser mantidos após fechar o app."} Confira as informações nutricionais antes de tomar decisões alimentares.</footer>
