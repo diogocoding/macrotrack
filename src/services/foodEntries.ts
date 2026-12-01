@@ -40,9 +40,9 @@ export async function syncCloudEntries(entries: FoodEntry[]): Promise<void> {
   if (userError) throw userError
   if (!user) throw new Error('Entre na sua conta para sincronizar o diário.')
 
-  const rows = entries.map(entry => ({
+  const rows = entries.map(({ consumedAt, ...entry }) => ({
     ...entry,
-    consumed_at: entry.consumedAt ?? null,
+    consumed_at: consumedAt ?? null,
     user_id: user.id,
     updated_at: new Date().toISOString(),
   }))
