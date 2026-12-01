@@ -184,6 +184,7 @@ function App() {
   const [activityDistance, setActivityDistance] = useState('')
   const [activityMessage, setActivityMessage] = useState('')
   const [activityBusy, setActivityBusy] = useState(false)
+  const [editingActivityId, setEditingActivityId] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'food' | 'exercise'>('food')
   const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
 
@@ -634,6 +635,29 @@ function App() {
   }
 
 
+  function resetActivityForm() {
+    setEditingActivityId(null)
+    setActivityType('Musculação')
+    setActivityTitle('')
+    setActivityDate(localDateKey(new Date()))
+    setActivityDuration('')
+    setActivityCalories('')
+    setActivityDistance('')
+  }
+
+  function startEditingActivity(entry: ActivityEntry) {
+    if (entry.source !== 'manual') return
+    setEditingActivityId(entry.id)
+    setActivityType(entry.activityType)
+    setActivityTitle(entry.title)
+    setActivityDate(localDateKey(new Date(entry.occurredAt)))
+    setActivityDuration(entry.durationSeconds == null ? '' : String(Math.round(entry.durationSeconds / 60)))
+    setActivityCalories(entry.calories == null ? '' : String(entry.calories))
+    setActivityDistance(entry.distanceMeters == null ? '' : String(entry.distanceMeters / 1000))
+    setActivityMessage('Editando atividade manual.')
+    document.getElementById('activity-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+
   async function addActivity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const minutes = Number(activityDuration)
@@ -645,28 +669,66 @@ function App() {
       setActivityMessage('Informe uma descrição e duração válida. Calorias e distância são opcionais.')
       return
     }
+
+    const existing = editingActivityId ? activities.find(item => item.id === editingActivityId) : null
+    if (editingActivityId && (!existing || existing.source !== 'manual')) {
+      setActivityMessage('Somente atividades manuais podem ser editadas.')
+      resetActivityForm()
+      return
+    }
+
     const entry: ActivityEntry = {
-      id: crypto.randomUUID(), source: 'manual', activityType, title: activityTitle.trim(),
+      id: existing?.id ?? crypto.randomUUID(),
+      source: 'manual',
+      activityType,
+      title: activityTitle.trim(),
       occurredAt: new Date(activityDate + 'T12:00:00').toISOString(),
-      durationSeconds: Math.round(minutes * 60), calories: kcal, distanceMeters: km === null ? null : km * 1000,
+      durationSeconds: Math.round(minutes * 60),
+      calories: kcal,
+      distanceMeters: km === null ? null : km * 1000,
+      ...(existing?.metadata ? { metadata: existing.metadata } : {}),
     }
     setActivityBusy(true)
     setActivityMessage('')
     try {
       if (user) {
         const service = await import('./services/integrations')
-        await service.upsertActivityEntries([entry])
+        if (existing) await service.updateManualActivityEntry(entry)
+        else await service.upsertActivityEntries([entry])
       } else {
-        localStorage.setItem('macrotrack_activities_guest', JSON.stringify([entry, ...activities]))
+        const next = existing
+          ? activities.map(item => item.id === existing.id ? entry : item)
+          : [entry, ...activities]
+        localStorage.setItem('macrotrack_activities_guest', JSON.stringify(next))
       }
-      setActivities(current => [entry, ...current])
-      setActivityTitle('')
-      setActivityDuration('')
-      setActivityCalories('')
-      setActivityDistance('')
-      setActivityMessage(user ? 'Atividade salva na sua conta.' : 'Atividade salva neste dispositivo.')
+      setActivities(current => existing
+        ? current.map(item => item.id === existing.id ? entry : item).sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
+        : [entry, ...current])
+      resetActivityForm()
+      setActivityMessage(existing ? 'Atividade atualizada.' : user ? 'Atividade salva na sua conta.' : 'Atividade salva neste dispositivo.')
     } catch (error) {
       setActivityMessage(error instanceof Error ? error.message : 'Não foi possível salvar a atividade.')
+    } finally { setActivityBusy(false) }
+  }
+
+  async function removeActivity(entry: ActivityEntry) {
+    if (entry.source !== 'manual') return
+    if (!window.confirm('Deseja realmente excluir esta atividade manual?')) return
+    setActivityBusy(true)
+    setActivityMessage('')
+    try {
+      if (user) {
+        const service = await import('./services/integrations')
+        await service.deleteManualActivityEntry(entry.id)
+      } else {
+        const next = activities.filter(item => item.id !== entry.id)
+        localStorage.setItem('macrotrack_activities_guest', JSON.stringify(next))
+      }
+      setActivities(current => current.filter(item => item.id !== entry.id))
+      if (editingActivityId === entry.id) resetActivityForm()
+      setActivityMessage('Atividade excluída.')
+    } catch (error) {
+      setActivityMessage(error instanceof Error ? error.message : 'Não foi possível excluir a atividade.')
     } finally { setActivityBusy(false) }
   }
 
@@ -943,8 +1005,8 @@ function App() {
         <section className="activity-section" id="atividades">
           <div className="section-heading activity-heading"><div><div className="eyebrow">MOVIMENTO E TREINOS</div><h2>Atividades físicas</h2></div><span className="activity-count">{activities.length} atividades</span></div>
           <div className="activity-layout">
-            <form className="card activity-form" onSubmit={addActivity}>
-              <strong>Registrar atividade</strong>
+            <form id="activity-form" className="card activity-form" onSubmit={addActivity}>
+              <strong>{editingActivityId ? 'Editar atividade' : 'Registrar atividade'}</strong>
               <p>Adicione treinos, caminhadas e outras atividades manualmente.</p>
               <div className="activity-fields">
                 <label>Tipo<select value={activityType} onChange={event => setActivityType(event.target.value)}><option>Musculação</option><option>Caminhada</option><option>Corrida</option><option>Ciclismo</option><option>Natação</option><option>Esporte</option><option>Outro</option></select></label>
@@ -952,12 +1014,15 @@ function App() {
                 <div className="activity-field-row"><label>Data<input type="date" value={activityDate} onChange={event => setActivityDate(event.target.value)} required /></label><label>Duração (min)<input type="number" min="1" step="1" value={activityDuration} onChange={event => setActivityDuration(event.target.value)} placeholder="60" required /></label></div>
                 <div className="activity-field-row"><label>Calorias gastas, opcional<input type="number" min="0" step="1" value={activityCalories} onChange={event => setActivityCalories(event.target.value)} placeholder="kcal" /></label><label>Distância em km, opcional<input type="number" min="0" step="0.01" value={activityDistance} onChange={event => setActivityDistance(event.target.value)} placeholder="km" /></label></div>
               </div>
-              <button className="primary-button" type="submit" disabled={activityBusy}>{activityBusy ? 'Salvando...' : 'Salvar atividade'}</button>
+              <div className="activity-form-actions">
+                <button className="primary-button" type="submit" disabled={activityBusy}>{activityBusy ? 'Salvando...' : editingActivityId ? 'Salvar alterações' : 'Salvar atividade'}</button>
+                {editingActivityId && <button type="button" className="secondary-button" disabled={activityBusy} onClick={resetActivityForm}>Cancelar edição</button>}
+              </div>
               {activityMessage && <small className="activity-message" role="status">{activityMessage}</small>}
             </form>
             <div className="card activity-history">
               <div className="activity-history-heading"><strong>Histórico recente</strong><small>Registros manuais e sincronizados</small></div>
-              {activities.length ? <div className="activity-list">{activities.slice(0, 8).map(item => <div className="activity-item" key={item.id}><span className="activity-symbol">{item.activityType.toLowerCase().includes('caminhada') || item.activityType.toLowerCase().includes('corrida') ? <Footprints size={17} /> : <Dumbbell size={17} />}</span><div className="activity-item-info"><strong>{item.title}</strong><small>{item.activityType} · {new Date(item.occurredAt).toLocaleDateString('pt-BR')} · {Math.round((item.durationSeconds ?? 0) / 60)} min</small></div><span className="activity-source">{item.source === 'manual' ? 'Manual' : item.source}</span></div>)}</div> : <div className="activity-empty">Nenhuma atividade registrada ainda.</div>}
+              {activities.length ? <div className="activity-list">{activities.slice(0, 8).map(item => <div className="activity-item" key={item.id}><span className="activity-symbol">{item.activityType.toLowerCase().includes('caminhada') || item.activityType.toLowerCase().includes('corrida') ? <Footprints size={17} /> : <Dumbbell size={17} />}</span><div className="activity-item-info"><strong>{item.title}</strong><small>{item.activityType} · {new Date(item.occurredAt).toLocaleDateString('pt-BR')} · {Math.round((item.durationSeconds ?? 0) / 60)} min</small></div><span className="activity-source">{item.source === 'manual' ? 'Manual' : item.source}</span>{item.source === 'manual' && <div className="activity-actions"><button type="button" className="activity-action-button" aria-label={'Editar ' + item.title} title="Editar atividade" disabled={activityBusy} onClick={() => startEditingActivity(item)}><Pencil size={14} /></button><button type="button" className="activity-action-button danger" aria-label={'Excluir ' + item.title} title="Excluir atividade" disabled={activityBusy} onClick={() => void removeActivity(item)}><Trash2 size={14} /></button></div>}</div>)}</div> : <div className="activity-empty">Nenhuma atividade registrada ainda.</div>}
             </div>
           </div>
           <div className="integration-panel">
