@@ -82,3 +82,23 @@ export async function fetchIntegrationConnections(): Promise<IntegrationConnecti
     lastSyncAt: row.last_sync_at,
   }))
 }
+
+
+export async function syncHevyWorkouts(): Promise<{ imported: number; truncated: boolean; message: string }> {
+  const client = requireSupabase()
+  const { data: { session }, error } = await client.auth.getSession()
+  if (error) throw error
+  if (!session?.access_token) throw new Error('Entre na sua conta para conectar o Hevy.')
+
+  const response = await fetch('/api/hevy/sync', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session.access_token}` },
+  })
+  const result = await response.json() as { imported?: number; truncated?: boolean; message?: string; error?: string }
+  if (!response.ok) throw new Error(result.error || 'Não foi possível sincronizar com o Hevy.')
+  return {
+    imported: Number(result.imported) || 0,
+    truncated: Boolean(result.truncated),
+    message: result.message || 'Sincronização concluída.',
+  }
+}
