@@ -187,7 +187,7 @@ function App() {
   const [activityMessage, setActivityMessage] = useState('')
   const [activityBusy, setActivityBusy] = useState(false)
   const [editingActivityId, setEditingActivityId] = useState<string | null>(null)
-  const [activeTab] = useState<'food' | 'exercise'>('food')
+  const activeTab: 'food' | 'exercise' = 'food'
   const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
 
 
