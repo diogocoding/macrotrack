@@ -115,6 +115,7 @@ export default function ProteinReminder({ consumed, goal, user, isToday }: Props
       </button>
     </div>}
     {!user && isToday && <small className="protein-reminder-note">Entre na sua conta para habilitar lembretes push.</small>}
+    {!publicKey && user && isToday && <small className="protein-reminder-note">A chave pública de notificações ainda não foi incluída nesta versão publicada.</small>}
     {message && <small className="protein-reminder-status" role="status">{message}</small>}
     <small className="protein-reminder-note">Os lembretes programados serão enviados às 12h, 16h e 20h, no fuso horário do dispositivo, quando a meta ainda não tiver sido atingida.</small>
   </section>
