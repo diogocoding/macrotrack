@@ -316,6 +316,8 @@ button{cursor:pointer}
 .undated-entry-row input{width:135px;min-width:0;padding:7px;border:1px solid var(--border);border-radius:7px;background:var(--panel);color:var(--text);font:inherit;font-size:10px}
 .undated-entry-row .secondary-button{padding:7px 9px;font-size:10px}
 .undated-entry-row .secondary-button:disabled{opacity:.45;cursor:not-allowed}
+.undated-entry-row .text-button{display:inline-flex;align-items:center;gap:4px;padding:6px 4px;color:var(--muted);font-size:10px}
+.undated-entry-row .text-button:hover{color:#e17b7b}
 @media(max-width:600px){.undated-entry-row{align-items:flex-start;flex-direction:column}.undated-entry-row>div{width:100%}.undated-entry-row input{flex:1}}
 
 
