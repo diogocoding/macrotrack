@@ -269,3 +269,15 @@ button{cursor:pointer}
 /* Identificação discreta da origem dos alimentos na pesquisa unificada */
 .custom-food-origin{justify-self:start;margin:0 10px 7px;padding:2px 6px;border:1px solid var(--border);border-radius:5px;color:var(--muted);font-size:9px;line-height:1.4}
 .catalog-panel>.eyebrow{margin-top:3px}
+
+
+/* Filtros e exportação do dashboard de métricas */
+.dashboard-custom-range{display:flex;flex-wrap:wrap;gap:12px;margin:-3px 0 14px;padding:12px 14px;background:var(--panel);border:1px solid var(--border);border-radius:10px}
+.dashboard-custom-range label{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px}
+.dashboard-custom-range input{min-height:34px;padding:6px 9px;border:1px solid var(--border);border-radius:7px;background:var(--panel-2);color:var(--text);font:inherit}
+.dashboard-export{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 13px;padding:13px 15px;background:var(--panel);border:1px solid var(--border);border-radius:11px}
+.dashboard-export>div:first-child strong,.dashboard-export>div:first-child small{display:block}
+.dashboard-export>div:first-child strong{font-size:12px}
+.dashboard-export>div:first-child small{margin-top:4px;color:var(--muted);font-size:10px}
+.dashboard-export>div:last-child{display:flex;flex-wrap:wrap;gap:7px}
+@media(max-width:600px){.dashboard-custom-range{align-items:stretch;flex-direction:column}.dashboard-custom-range label{justify-content:space-between}.dashboard-export{align-items:flex-start;flex-direction:column}.dashboard-export>div:last-child{width:100%}.dashboard-export .secondary-button{flex:1;justify-content:center}}
