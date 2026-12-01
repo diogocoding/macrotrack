@@ -37,6 +37,9 @@ export async function fetchActivityEntries(): Promise<ActivityEntry[]> {
 
 export async function upsertActivityEntries(entries: ActivityEntry[]): Promise<void> {
   if (!entries.length) return
+  if (entries.some(entry => entry.source !== 'manual')) {
+    throw new Error('O aplicativo só pode cadastrar atividades manuais. Registros importados devem ser gravados pelo servidor.')
+  }
   const client = requireSupabase()
   const { data: { user }, error: userError } = await client.auth.getUser()
   if (userError) throw userError
