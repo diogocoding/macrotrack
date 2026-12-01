@@ -10,6 +10,7 @@ import type { FoodEntry, MealType } from './types'
 import { loadEntries, saveEntries } from './storage'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import type { User } from '@supabase/supabase-js'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 type InputMode = 'manual' | 'search' | 'audio' | 'photo'
 type SaveMode = 'confirm' | 'automatic'
@@ -17,6 +18,15 @@ type CustomFood = { id: string; name: string; calories: number; protein: number;
 
 const number = (value: number) => Math.round(value).toLocaleString('pt-BR')
 const decimal = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+const localDateKey = (date: Date) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+const dateFromKey = (key: string) => new Date(`${key}T12:00:00`)
+const formatDate = (key: string) => dateFromKey(key).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
+const formatRange = (start: Date, end: Date) => `${start.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })} a ${end.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}`
 
 type BrowserSpeechRecognition = {
   lang: string
@@ -45,6 +55,8 @@ function App() {
   const [syncUserId, setSyncUserId] = useState<string | null>(null)
   const [syncAttempt, setSyncAttempt] = useState(0)
   const [dark, setDark] = useState(true)
+  const [selectedDate, setSelectedDate] = useState(() => localDateKey(new Date()))
+  const [dashboardPeriod, setDashboardPeriod] = useState<'week' | 'month'>('week')
   const [modalOpen, setModalOpen] = useState(false)
   const [inputMode, setInputMode] = useState<InputMode>('manual')
   const [saveMode, setSaveMode] = useState<SaveMode>('confirm')
@@ -205,12 +217,54 @@ function App() {
     return () => { active = false; window.clearTimeout(timer) }
   }, [entries, user?.id, syncUserId])
 
-  const totals = useMemo(() => entries.reduce((sum, item) => ({
+  const datedEntries = useMemo(() => entries.filter(item => item.consumedAt), [entries])
+  const undatedEntries = useMemo(() => entries.filter(item => !item.consumedAt), [entries])
+  const dayEntries = useMemo(() => datedEntries.filter(item => localDateKey(new Date(item.consumedAt as string)) === selectedDate), [datedEntries, selectedDate])
+  const totals = useMemo(() => dayEntries.reduce((sum, item) => ({
     calories: sum.calories + item.calories,
     protein: sum.protein + item.protein,
     carbs: sum.carbs + item.carbs,
     fat: sum.fat + item.fat,
-  }), { calories: 0, protein: 0, carbs: 0, fat: 0 }), [entries])
+  }), { calories: 0, protein: 0, carbs: 0, fat: 0 }), [dayEntries])
+
+  const periodData = useMemo(() => {
+    const anchor = dateFromKey(selectedDate)
+    let start: Date
+    let end: Date
+    if (dashboardPeriod === 'week') {
+      start = new Date(anchor)
+      const weekday = (start.getDay() + 6) % 7
+      start.setDate(start.getDate() - weekday)
+      end = new Date(start)
+      end.setDate(start.getDate() + 6)
+    } else {
+      start = new Date(anchor.getFullYear(), anchor.getMonth(), 1, 12)
+      end = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0, 12)
+    }
+    const rows: Array<{ date: string; label: string; calories: number; protein: number; carbs: number; fat: number; hasData: boolean }> = []
+    for (const cursor = new Date(start); cursor <= end; cursor.setDate(cursor.getDate() + 1)) {
+      const key = localDateKey(cursor)
+      const day = datedEntries.filter(item => localDateKey(new Date(item.consumedAt as string)) === key)
+      rows.push({
+        date: key,
+        label: dashboardPeriod === 'week' ? cursor.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') : String(cursor.getDate()),
+        calories: day.reduce((sum, item) => sum + item.calories, 0),
+        protein: day.reduce((sum, item) => sum + item.protein, 0),
+        carbs: day.reduce((sum, item) => sum + item.carbs, 0),
+        fat: day.reduce((sum, item) => sum + item.fat, 0),
+        hasData: day.length > 0,
+      })
+    }
+    return { rows, start, end }
+  }, [datedEntries, selectedDate, dashboardPeriod])
+
+  const achievedDays = useMemo(() => ({
+    calories: periodData.rows.filter(day => day.hasData && day.calories >= macroGoals.calories * 0.9 && day.calories <= macroGoals.calories * 1.1).length,
+    protein: periodData.rows.filter(day => day.hasData && day.protein >= macroGoals.protein * 0.9).length,
+    carbs: periodData.rows.filter(day => day.hasData && day.carbs >= macroGoals.carbs * 0.9).length,
+    fat: periodData.rows.filter(day => day.hasData && day.fat >= macroGoals.fat * 0.9).length,
+    tracked: periodData.rows.filter(day => day.hasData).length,
+  }), [periodData, macroGoals])
 
   const remaining = Math.max(macroGoals.calories - totals.calories, 0)
   const progress = Math.min((totals.calories / macroGoals.calories) * 100, 100)
@@ -337,6 +391,7 @@ function App() {
       id: crypto.randomUUID(), name: name.trim(), portion: portion.trim() || 'Porção não informada',
       calories: Number(calories) || 0, protein: Number(protein) || 0,
       carbs: Number(carbs) || 0, fat: Number(fat) || 0, meal,
+      consumedAt: new Date(`${selectedDate}T${new Date().toTimeString().slice(0, 8)}`).toISOString(),
     }
     if (saveMode === 'confirm') setPending(item)
     else { setEntries(current => [...current, item]); setModalOpen(false); resetForm() }
@@ -379,7 +434,7 @@ function App() {
     else { setSyncUserId(null); setCloudStatus('Você saiu. Os dados desta conta permanecem separados.') }
   }
 
-  const visibleEntries = entries.filter(item => item.name.toLowerCase().includes(query.toLowerCase()))
+  const visibleEntries = dayEntries.filter(item => item.name.toLowerCase().includes(query.toLowerCase()))
 
   return (
     <div className={dark ? 'app dark' : 'app light'}>
@@ -401,7 +456,7 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <div className="mobile-brand"><span className="brand-mark"><Activity size={19} /></span> macro<span className="brand-accent">track</span></div>
-          <div className="date-label">SEGUNDA-FEIRA, 30 DE NOVEMBRO</div>
+          <div className="date-label">{dateFromKey(selectedDate).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" }).toUpperCase()}</div>
           <div className="top-actions">
             <button className="icon-button" aria-label="Ajuda"><CircleHelp size={18} /></button><button className="secondary-button" onClick={() => { setGoalDraft(macroGoals); setProfileOpen(true) }}>Perfil e metas</button>
             <button className="icon-button" aria-label="Alternar tema" onClick={() => setDark(!dark)}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
@@ -444,10 +499,50 @@ function App() {
           </article>
         </section>
 
+        <section className="dashboard-section" aria-labelledby="dashboard-title">
+          <div className="dashboard-heading">
+            <div><div className="eyebrow">EVOLUÇÃO DO PERFIL</div><h2 id="dashboard-title">Dashboard de métricas</h2><p>{formatRange(periodData.start, periodData.end)}</p></div>
+            <div className="period-switch" role="group" aria-label="Período do dashboard">
+              <button className={dashboardPeriod === 'week' ? 'selected' : ''} onClick={() => setDashboardPeriod('week')}>Semana</button>
+              <button className={dashboardPeriod === 'month' ? 'selected' : ''} onClick={() => setDashboardPeriod('month')}>Mês</button>
+            </div>
+          </div>
+          <div className="metric-summary-grid">
+            <MetricSummary label="Calorias na meta" value={achievedDays.calories} total={achievedDays.tracked} detail="Dias entre 90% e 110% da meta" />
+            <MetricSummary label="Proteína atingida" value={achievedDays.protein} total={achievedDays.tracked} detail="Dias com pelo menos 90% da meta" />
+            <MetricSummary label="Carboidratos atingidos" value={achievedDays.carbs} total={achievedDays.tracked} detail="Dias com pelo menos 90% da meta" />
+            <MetricSummary label="Gorduras atingidas" value={achievedDays.fat} total={achievedDays.tracked} detail="Dias com pelo menos 90% da meta" />
+          </div>
+          <article className="card history-card">
+            <div className="history-card-heading"><div><strong>Consumo de calorias</strong><small>Comparação diária com sua meta</small></div><span>{achievedDays.tracked}/{periodData.rows.length} dias registrados</span></div>
+            <div className="history-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={periodData.rows} margin={{ top: 12, right: 8, left: -18, bottom: 2 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                  <XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} interval={dashboardPeriod === 'month' ? 2 : 0} />
+                  <YAxis tick={{ fill: 'var(--muted)', fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <Tooltip formatter={(value) => [`${number(Number(value))} kcal`, 'Consumo']} labelFormatter={(label) => `Dia ${label}`} contentStyle={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }} />
+                  <Bar dataKey="calories" name="Calorias" fill="var(--accent)" radius={[5, 5, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="history-legend"><span><i /> Meta diária: {number(macroGoals.calories)} kcal</span><span>Os dias sem registros aparecem zerados, não como metas perdidas.</span></div>
+          </article>
+          <div className="history-calendar">
+            <div className="history-calendar-heading"><strong>Consistência por dia</strong><small>Selecione uma data para consultar o diário.</small></div>
+            <div className="history-day-grid">
+              {periodData.rows.map(day => <button type="button" key={day.date} className={`history-day ${day.hasData ? 'has-data' : 'no-data'} ${day.date === selectedDate ? 'current' : ''}`} onClick={() => setSelectedDate(day.date)} title={formatDate(day.date)}>
+                <span>{day.label}</span><strong>{day.hasData ? '●' : '·'}</strong>
+              </button>)}
+            </div>
+          </div>
+          {undatedEntries.length > 0 && <p className="undated-note">{undatedEntries.length} registros antigos não possuem data salva. Eles foram preservados, mas não entram nas métricas históricas até que uma data seja atribuída.</p>}
+        </section>
+
         <section className="section-heading" id="metas"><div><div className="eyebrow">ACOMPANHAMENTO</div><h2>Seu diário alimentar</h2></div><button className="primary-button" onClick={() => setModalOpen(true)}><Plus size={17} /> Adicionar alimento</button></section>
 
         <section className="diary card">
-          <div className="diary-toolbar"><div className="diary-date"><button className="date-arrow"><ArrowDown size={15} /></button><strong>Hoje</strong><span>30 nov, segunda-feira</span></div><label className="search-box"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar no diário" /></label></div>
+          <div className="diary-toolbar"><div className="diary-date"><strong>{selectedDate === localDateKey(new Date()) ? "Hoje" : formatDate(selectedDate)}</strong><input aria-label="Selecionar data do diário" type="date" value={selectedDate} onChange={event => setSelectedDate(event.target.value)} /></div><label className="search-box"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar no diário" /></label></div>
           {mealTypes.map(type => {
             const group = visibleEntries.filter(item => item.meal === type)
             const mealCalories = group.reduce((sum, item) => sum + item.calories, 0)
@@ -457,7 +552,7 @@ function App() {
               <button className="add-meal" onClick={() => { setMeal(type); setModalOpen(true) }}><Plus size={14} /> Adicionar alimento</button>
             </div>
           })}
-          <div className="diary-total"><span>Total do dia</span><strong>{number(totals.calories)} kcal</strong></div>
+          <div className="diary-total"><span>Total do dia, {formatDate(selectedDate)}</span><strong>{number(totals.calories)} kcal</strong></div>
         </section>
         <footer className="footer-note">{!storageReady ? "Carregando seu diário..." : storageAvailable ? user ? cloudStatus + " Seus registros também ficam disponíveis offline neste dispositivo." : "Seus registros são salvos neste dispositivo e continuam disponíveis offline. Entre para ativar a sincronização na nuvem." : "Não foi possível acessar o armazenamento local. Seus registros podem não ser mantidos após fechar o app."} Confira as informações nutricionais antes de tomar decisões alimentares.</footer>
       </main>
