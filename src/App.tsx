@@ -136,7 +136,9 @@ function App() {
   const [syncAttempt, setSyncAttempt] = useState(0)
   const [dark, setDark] = useState(true)
   const [selectedDate, setSelectedDate] = useState(() => localDateKey(new Date()))
-  const [dashboardPeriod, setDashboardPeriod] = useState<'week' | 'month'>('week')
+  const [dashboardPeriod, setDashboardPeriod] = useState<'week' | 'month' | 'custom'>('week')
+  const [customStartDate, setCustomStartDate] = useState(() => { const date = new Date(); const day = (date.getDay() + 6) % 7; date.setDate(date.getDate() - day); return localDateKey(date) })
+  const [customEndDate, setCustomEndDate] = useState(() => { const date = new Date(); const day = (date.getDay() + 6) % 7; date.setDate(date.getDate() - day + 6); return localDateKey(date) })
   const [modalOpen, setModalOpen] = useState(false)
   const [inputMode, setInputMode] = useState<InputMode>('search')
   const [saveMode, setSaveMode] = useState<SaveMode>('confirm')
@@ -359,9 +361,12 @@ function App() {
       start.setDate(start.getDate() - weekday)
       end = new Date(start)
       end.setDate(start.getDate() + 6)
-    } else {
+    } else if (dashboardPeriod === 'month') {
       start = new Date(anchor.getFullYear(), anchor.getMonth(), 1, 12)
       end = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0, 12)
+    } else {
+      start = dateFromKey(customStartDate)
+      end = dateFromKey(customEndDate >= customStartDate ? customEndDate : customStartDate)
     }
     const rows: Array<{ date: string; label: string; calories: number; protein: number; carbs: number; fat: number; hasData: boolean }> = []
     for (const cursor = new Date(start); cursor <= end; cursor.setDate(cursor.getDate() + 1)) {
@@ -369,7 +374,7 @@ function App() {
       const day = datedEntries.filter(item => localDateKey(new Date(item.consumedAt as string)) === key)
       rows.push({
         date: key,
-        label: dashboardPeriod === 'week' ? cursor.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') : String(cursor.getDate()),
+        label: dashboardPeriod === 'week' ? cursor.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') : cursor.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
         calories: day.reduce((sum, item) => sum + item.calories, 0),
         protein: day.reduce((sum, item) => sum + item.protein, 0),
         carbs: day.reduce((sum, item) => sum + item.carbs, 0),
@@ -378,7 +383,7 @@ function App() {
       })
     }
     return { rows, start, end }
-  }, [datedEntries, selectedDate, dashboardPeriod])
+  }, [datedEntries, selectedDate, dashboardPeriod, customStartDate, customEndDate])
 
   const achievedDays = useMemo(() => ({
     calories: periodData.rows.filter(day => day.hasData && day.calories >= macroGoals.calories * 0.9 && day.calories <= macroGoals.calories * 1.1).length,
@@ -387,6 +392,69 @@ function App() {
     fat: periodData.rows.filter(day => day.hasData && day.fat >= macroGoals.fat * 0.9).length,
     tracked: periodData.rows.filter(day => day.hasData).length,
   }), [periodData, macroGoals])
+
+  function downloadPeriodExport(format: 'json' | 'csv') {
+    const startKey = localDateKey(periodData.start)
+    const endKey = localDateKey(periodData.end)
+    const periodEntries = datedEntries
+      .filter(item => {
+        const date = localDateKey(new Date(item.consumedAt as string))
+        return date >= startKey && date <= endKey
+      })
+      .sort((a, b) => String(a.consumedAt).localeCompare(String(b.consumedAt)))
+    const dailyRows = periodData.rows.map(day => ({
+      data: day.date,
+      registrado: day.hasData,
+      calorias_kcal: Number(day.calories.toFixed(1)),
+      meta_calorias_kcal: macroGoals.calories,
+      proteinas_g: Number(day.protein.toFixed(1)),
+      meta_proteinas_g: macroGoals.protein,
+      carboidratos_g: Number(day.carbs.toFixed(1)),
+      meta_carboidratos_g: macroGoals.carbs,
+      gorduras_g: Number(day.fat.toFixed(1)),
+      meta_gorduras_g: macroGoals.fat,
+    }))
+    const payload = {
+      aplicativo: 'MacroTrack',
+      exportado_em: new Date().toISOString(),
+      periodo: { inicio: startKey, fim: endKey, tipo: dashboardPeriod },
+      metas_diarias_do_perfil: macroGoals,
+      criterios_do_dashboard: {
+        calorias: 'Consumo entre 90% e 110% da meta diária',
+        proteinas: 'Consumo igual ou superior a 90% da meta diária',
+        carboidratos: 'Consumo igual ou superior a 90% da meta diária',
+        gorduras: 'Consumo igual ou superior a 90% da meta diária',
+      },
+      resumo_diario: dailyRows,
+      registros_alimentares: periodEntries.map(item => ({
+        data: item.consumedAt ? localDateKey(new Date(item.consumedAt)) : null,
+        horario: item.consumedAt ?? null,
+        refeicao: item.meal,
+        alimento: item.name,
+        quantidade: item.portion,
+        calorias_kcal: item.calories,
+        proteinas_g: item.protein,
+        carboidratos_g: item.carbs,
+        gorduras_g: item.fat,
+      })),
+    }
+    const csvCell = (value: string | number | boolean) => '"' + String(value ?? '').replace(/"/g, '""') + '"'
+    const csv = [
+      ['Data', 'Registrado', 'Calorias (kcal)', 'Meta calorias (kcal)', 'Proteínas (g)', 'Meta proteínas (g)', 'Carboidratos (g)', 'Meta carboidratos (g)', 'Gorduras (g)', 'Meta gorduras (g)'],
+      ...dailyRows.map(row => [row.data, row.registrado ? 'Sim' : 'Não', row.calorias_kcal, row.meta_calorias_kcal, row.proteinas_g, row.meta_proteinas_g, row.carboidratos_g, row.meta_carboidratos_g, row.gorduras_g, row.meta_gorduras_g]),
+    ].map(row => row.map(value => csvCell(value)).join(';')).join('\n')
+    const content = format === 'json' ? JSON.stringify(payload, null, 2) : '\uFEFF' + csv
+    const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8'
+    const blob = new Blob([content], { type: mime })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'macrotrack-' + startKey + '-a-' + endKey + '.' + format
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
 
   const remaining = Math.max(macroGoals.calories - totals.calories, 0)
   const progress = Math.min((totals.calories / macroGoals.calories) * 100, 100)
@@ -768,13 +836,22 @@ function App() {
             <div className="period-switch" role="group" aria-label="Período do dashboard">
               <button className={dashboardPeriod === 'week' ? 'selected' : ''} onClick={() => setDashboardPeriod('week')}>Semana</button>
               <button className={dashboardPeriod === 'month' ? 'selected' : ''} onClick={() => setDashboardPeriod('month')}>Mês</button>
+              <button className={dashboardPeriod === 'custom' ? 'selected' : ''} onClick={() => setDashboardPeriod('custom')}>Personalizado</button>
             </div>
           </div>
+          {dashboardPeriod === 'custom' && <div className="dashboard-custom-range">
+            <label>De <input type="date" value={customStartDate} max={customEndDate} onChange={event => setCustomStartDate(event.target.value)} /></label>
+            <label>Até <input type="date" value={customEndDate} min={customStartDate} onChange={event => setCustomEndDate(event.target.value)} /></label>
+          </div>}
           <div className="metric-summary-grid">
-            <MetricSummary label="Calorias na meta" value={achievedDays.calories} total={achievedDays.tracked} detail="Dias entre 90% e 110% da meta" />
-            <MetricSummary label="Proteína atingida" value={achievedDays.protein} total={achievedDays.tracked} detail="Dias com pelo menos 90% da meta" />
-            <MetricSummary label="Carboidratos atingidos" value={achievedDays.carbs} total={achievedDays.tracked} detail="Dias com pelo menos 90% da meta" />
-            <MetricSummary label="Gorduras atingidas" value={achievedDays.fat} total={achievedDays.tracked} detail="Dias com pelo menos 90% da meta" />
+            <MetricSummary label="Calorias dentro da meta" value={achievedDays.calories} total={achievedDays.tracked} detail={number(macroGoals.calories * 0.9) + ' a ' + number(macroGoals.calories * 1.1) + ' kcal por dia'} />
+            <MetricSummary label="Proteína mínima atingida" value={achievedDays.protein} total={achievedDays.tracked} detail={'Pelo menos ' + number(macroGoals.protein * 0.9) + ' g por dia'} />
+            <MetricSummary label="Carboidratos mínimos atingidos" value={achievedDays.carbs} total={achievedDays.tracked} detail={'Pelo menos ' + number(macroGoals.carbs * 0.9) + ' g por dia'} />
+            <MetricSummary label="Gorduras mínimas atingidas" value={achievedDays.fat} total={achievedDays.tracked} detail={'Pelo menos ' + number(macroGoals.fat * 0.9) + ' g por dia'} />
+          </div>
+          <div className="dashboard-export">
+            <div><strong>Exportar seus dados</strong><small>Inclui suas metas, resumo diário e alimentos registrados no período.</small></div>
+            <div><button type="button" className="secondary-button" onClick={() => downloadPeriodExport('csv')}>Exportar CSV</button><button type="button" className="secondary-button" onClick={() => downloadPeriodExport('json')}>Exportar JSON para IA</button></div>
           </div>
           <article className="card history-card">
             <div className="history-card-heading"><div><strong>Consumo de calorias</strong><small>Comparação diária com sua meta</small></div><span>{achievedDays.tracked}/{periodData.rows.length} dias registrados</span></div>
@@ -782,7 +859,7 @@ function App() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={periodData.rows} margin={{ top: 12, right: 8, left: -18, bottom: 2 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                  <XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} interval={dashboardPeriod === 'month' ? 2 : 0} />
+                  <XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} interval={dashboardPeriod === 'week' ? 0 : 'preserveStartEnd'} />
                   <YAxis tick={{ fill: 'var(--muted)', fontSize: 10 }} axisLine={false} tickLine={false} />
                   <Tooltip formatter={(value) => [`${number(Number(value))} kcal`, 'Consumo']} labelFormatter={(label) => `Dia ${label}`} contentStyle={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }} />
                   <ReferenceLine y={macroGoals.calories} stroke="var(--muted)" strokeDasharray="5 4" />
@@ -957,9 +1034,9 @@ function MetricSummary({ label, value, total, detail }: { label: string; value: 
   const missed = Math.max(total - value, 0)
   return <article className="card metric-summary">
     <span>{label}</span>
-    <strong>{value}<em>/{total} dias</em></strong>
+    <strong>{value}<em>/{total} dias avaliados</em></strong>
     <small>{detail}</small>
-    <small>{missed} {missed === 1 ? 'dia não atingido' : 'dias não atingidos'}</small>
+    <small>{missed} {missed === 1 ? 'dia fora do critério' : 'dias fora do critério'}</small>
   </article>
 }
 
