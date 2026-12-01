@@ -234,12 +234,20 @@ function App() {
       const nextFoods = Array.isArray(accountFoods) ? accountFoods : guestFoods
 
       if (user && supabase) {
-        const metadataUpdate: Record<string, unknown> = {}
-        if (!accountGoals && guestGoals) metadataUpdate.macrotrack_goals = guestGoals
-        if (!Array.isArray(accountFoods) && guestFoods.length) metadataUpdate.macrotrack_custom_foods = guestFoods
-        if (Object.keys(metadataUpdate).length) {
-          const { error } = await supabase.auth.updateUser({ data: metadataUpdate })
-          if (error && active) setAuthMessage('Não foi possível importar suas configurações de visitante: ' + error.message)
+        const ownerKey = 'macrotrack_guest_settings_owner'
+        const guestOwner = localStorage.getItem(ownerKey)
+        if (!guestOwner || guestOwner === user.id) {
+          const metadataUpdate: Record<string, unknown> = {}
+          if (!accountGoals && guestGoals) metadataUpdate.macrotrack_goals = guestGoals
+          if (!Array.isArray(accountFoods) && guestFoods.length) metadataUpdate.macrotrack_custom_foods = guestFoods
+          if (Object.keys(metadataUpdate).length) {
+            const { error } = await supabase.auth.updateUser({ data: metadataUpdate })
+            if (error) {
+              if (active) setAuthMessage('Não foi possível importar suas configurações de visitante: ' + error.message)
+              return
+            }
+          }
+          localStorage.setItem(ownerKey, user.id)
         }
       }
       if (active) {
@@ -285,9 +293,14 @@ function App() {
           const parsed = raw ? JSON.parse(raw) : []
           if (Array.isArray(parsed)) guestActivities = parsed.filter((item): item is ActivityEntry => item && item.source === 'manual' && typeof item.id === 'string')
         } catch { guestActivities = [] }
+        const ownerKey = 'macrotrack_guest_activities_owner'
+        const guestOwner = localStorage.getItem(ownerKey)
         const savedIds = new Set(saved.map(item => item.id))
-        const missingGuestActivities = guestActivities.filter(item => !savedIds.has(item.id))
+        const missingGuestActivities = !guestOwner || guestOwner === user.id
+          ? guestActivities.filter(item => !savedIds.has(item.id))
+          : []
         if (missingGuestActivities.length) await service.upsertActivityEntries(missingGuestActivities)
+        if (!guestOwner) localStorage.setItem(ownerKey, user.id)
         if (active) {
           setActivities([...saved, ...missingGuestActivities].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)))
           setIntegrationConnections(connections)
@@ -310,13 +323,18 @@ function App() {
         const saved = await loadEntries(storageKey)
         let restored = saved ?? []
         if (user) {
-          const guestEntries = await loadEntries('guest') ?? []
-          const merged = new Map(restored.map(item => [item.id, item]))
-          guestEntries.forEach(item => {
-            if (!merged.has(item.id)) merged.set(item.id, item)
-          })
-          restored = Array.from(merged.values()).sort((a, b) => Date.parse(b.consumedAt ?? '') - Date.parse(a.consumedAt ?? ''))
-          await saveEntries(restored, storageKey)
+          const ownerKey = 'macrotrack_guest_food_entries_owner'
+          const guestOwner = localStorage.getItem(ownerKey)
+          if (!guestOwner || guestOwner === user.id) {
+            const guestEntries = await loadEntries('guest') ?? []
+            const merged = new Map(restored.map(item => [item.id, item]))
+            guestEntries.forEach(item => {
+              if (!merged.has(item.id)) merged.set(item.id, item)
+            })
+            restored = Array.from(merged.values()).sort((a, b) => Date.parse(b.consumedAt ?? '') - Date.parse(a.consumedAt ?? ''))
+            await saveEntries(restored, storageKey)
+            if (!guestOwner) localStorage.setItem(ownerKey, user.id)
+          }
         }
         if (!active) return
         setEntries(restored)
