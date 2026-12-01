@@ -20,14 +20,14 @@ export async function fetchCloudEntries(): Promise<FoodEntry[]> {
 
   const { data, error } = await client
     .from('food_entries')
-    .select('id,name,portion,calories,protein,carbs,fat,meal,user_id,created_at,updated_at')
+    .select('id,name,portion,calories,protein,carbs,fat,meal,consumed_at,user_id,created_at,updated_at')
     .eq('user_id', user.id)
     .order('created_at', { ascending: true })
 
   if (error) throw error
-  return (data as FoodEntryRow[]).map(({ id, name, portion, calories, protein, carbs, fat, meal }) => ({
+  return (data as (FoodEntryRow & { consumed_at: string | null })[]).map(({ id, name, portion, calories, protein, carbs, fat, meal, consumed_at }) => ({
     id, name, portion, calories: Number(calories), protein: Number(protein),
-    carbs: Number(carbs), fat: Number(fat), meal,
+    carbs: Number(carbs), fat: Number(fat), meal, consumedAt: consumed_at,
   }))
 }
 
@@ -42,6 +42,7 @@ export async function syncCloudEntries(entries: FoodEntry[]): Promise<void> {
 
   const rows = entries.map(entry => ({
     ...entry,
+    consumed_at: entry.consumedAt ?? null,
     user_id: user.id,
     updated_at: new Date().toISOString(),
   }))
