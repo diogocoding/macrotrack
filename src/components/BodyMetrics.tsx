@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ImagePlus, Ruler, Scale, Target, Trash2, X } from 'lucide-react'
+import { Camera, ImagePlus, Ruler, Scale, Target, Trash2, X } from 'lucide-react'
 import {
   CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
@@ -110,6 +110,12 @@ export default function BodyMetrics({ user }: { user: User | null }) {
   const periodPercent = periodDelta !== null && firstInPeriod && firstInPeriod.weight > 0 ? (periodDelta / firstInPeriod.weight) * 100 : null
   const target = Number(weightGoal)
   const distanceToGoal = latest && Number.isFinite(target) && target > 0 ? latest.weight - target : null
+
+  function addSelectedPhotos(files: FileList | null) {
+    if (!files?.length) return
+    setSelectedPhotos(current => [...current, ...Array.from(files)])
+    setPhotoMessage('')
+  }
 
   async function persist(next: BodyRecord[]) {
     if (user && supabase) {
@@ -269,7 +275,20 @@ export default function BodyMetrics({ user }: { user: User | null }) {
           <label>Coxa, cm<input type="number" min="1" step="0.1" value={thigh} onChange={event => setThigh(event.target.value)} placeholder="Opcional"/></label>
         </div>
         <label>Observação<input value={note} onChange={event => setNote(event.target.value)} placeholder="Ex.: ao acordar, antes do café"/></label>
-        <label className="body-photo-upload"><span><ImagePlus size={15}/> Fotos deste registro</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={!user} onChange={event => setSelectedPhotos(Array.from(event.target.files || []))}/><small>{selectedPhotos.length ? selectedPhotos.length + ' foto(s) selecionada(s)' : 'Você pode selecionar várias fotos, até 8 MB cada.'}</small></label>
+        <div className="body-photo-upload-options">
+          <strong><ImagePlus size={15}/> Fotos deste registro</strong>
+          <div className="body-photo-input-options">
+            <label className="body-photo-upload-option">
+              <Camera size={16}/> Tirar foto
+              <input type="file" accept="image/*" capture="environment" disabled={!user} onChange={event => { addSelectedPhotos(event.currentTarget.files); event.currentTarget.value = '' }}/>
+            </label>
+            <label className="body-photo-upload-option">
+              <ImagePlus size={16}/> Escolher da galeria
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={!user} onChange={event => { addSelectedPhotos(event.currentTarget.files); event.currentTarget.value = '' }}/>
+            </label>
+          </div>
+          <small>{selectedPhotos.length ? selectedPhotos.length + ' foto(s) selecionada(s)' : 'Você pode tirar uma foto ou selecionar várias imagens, até 8 MB cada.'}</small>
+        </div>
         {selectedPhotos.length > 0 && <div className="body-photo-selected">{selectedPhotos.map((file, index) => <span key={file.name + index}>{file.name}<button type="button" onClick={() => setSelectedPhotos(items => items.filter((_, i) => i !== index))} aria-label="Remover foto selecionada"><X size={13}/></button></span>)}</div>}
         <button className="primary-button" type="submit">Salvar medição</button>
         {message && <small className="activity-message" role="status">{message}</small>}
