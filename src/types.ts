@@ -9,6 +9,7 @@ export interface FoodEntry {
   carbs: number
   fat: number
   meal: MealType
+  consumedAt?: string | null
 }
 
 export interface NutritionTotals {
