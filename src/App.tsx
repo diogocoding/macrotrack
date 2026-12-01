@@ -301,11 +301,15 @@ function App() {
     async function hydrate() {
       try {
         const service = await import('./services/foodEntries')
-        const cloud = await service.fetchCloudEntries()
-        const local = await loadEntries('user:' + activeUser.id) ?? []
+        const [cloud, deletedIds] = await Promise.all([
+          service.fetchCloudEntries(),
+          service.fetchDeletedFoodEntryIds(),
+        ])
+        const deleted = new Set(deletedIds)
+        const local = (await loadEntries('user:' + activeUser.id) ?? []).filter(item => !deleted.has(item.id))
         if (!active) return
         const merged = new Map<string, FoodEntry>()
-        cloud.forEach(item => merged.set(item.id, item))
+        cloud.filter(item => !deleted.has(item.id)).forEach(item => merged.set(item.id, item))
         local.forEach(item => merged.set(item.id, item))
         const combined = Array.from(merged.values())
         setEntries(combined)
@@ -580,11 +584,18 @@ function App() {
     } finally { setActivityBusy(false) }
   }
 
-  function removeFood(id: string) {
+  async function removeFood(id: string) {
+    if (user) {
+      try {
+        const service = await import('./services/foodEntries')
+        await service.markFoodEntryDeleted(id)
+        setCloudStatus('Registro excluído e sincronização atualizada.')
+      } catch (error) {
+        setCloudStatus(error instanceof Error ? error.message : 'Não foi possível confirmar a exclusão na nuvem.')
+        return
+      }
+    }
     setEntries(current => current.filter(item => item.id !== id))
-    if (user) void import('./services/foodEntries').then(({ deleteCloudEntry }) => deleteCloudEntry(id))
-      .then(() => setCloudStatus('Sincronizado com a nuvem.'))
-      .catch(error => setCloudStatus(error instanceof Error ? error.message : 'Falha ao excluir na nuvem.'))
   }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
