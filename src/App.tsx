@@ -136,6 +136,7 @@ function App() {
   const [syncAttempt, setSyncAttempt] = useState(0)
   const [dark, setDark] = useState(true)
   const [selectedDate, setSelectedDate] = useState(() => localDateKey(new Date()))
+  const [legacyDateDrafts, setLegacyDateDrafts] = useState<Record<string, string>>({})
   const [dashboardPeriod, setDashboardPeriod] = useState<'week' | 'month' | 'custom'>('week')
   const [customStartDate, setCustomStartDate] = useState(() => { const date = new Date(); const day = (date.getDay() + 6) % 7; date.setDate(date.getDate() - day); return localDateKey(date) })
   const [customEndDate, setCustomEndDate] = useState(() => { const date = new Date(); const day = (date.getDay() + 6) % 7; date.setDate(date.getDate() - day + 6); return localDateKey(date) })
@@ -314,7 +315,12 @@ function App() {
         if (!active) return
         const merged = new Map<string, FoodEntry>()
         cloud.filter(item => !deleted.has(item.id)).forEach(item => merged.set(item.id, item))
-        local.forEach(item => merged.set(item.id, item))
+        local.forEach(item => {
+          const cloudVersion = merged.get(item.id)
+          const localUpdatedAt = item.updatedAt ? Date.parse(item.updatedAt) : 0
+          const cloudUpdatedAt = cloudVersion?.updatedAt ? Date.parse(cloudVersion.updatedAt) : 0
+          if (!cloudVersion || localUpdatedAt > cloudUpdatedAt) merged.set(item.id, item)
+        })
         const combined = Array.from(merged.values())
         setEntries(combined)
         await saveEntries(combined, 'user:' + activeUser.id)
@@ -603,9 +609,19 @@ function App() {
       calories: Number(calories) || 0, protein: Number(protein) || 0,
       carbs: Number(carbs) || 0, fat: Number(fat) || 0, meal,
       consumedAt: existing?.consumedAt ?? new Date(`${selectedDate}T${new Date().toTimeString().slice(0, 8)}`).toISOString(),
+      updatedAt: new Date().toISOString(),
     }
     if (saveMode === 'confirm') setPending(item)
     else { setEntries(current => editingEntryId ? current.map(entry => entry.id === editingEntryId ? item : entry) : [...current, item]); setModalOpen(false); resetForm() }
+  }
+
+  function assignLegacyEntryDate(id: string) {
+    const date = legacyDateDrafts[id]
+    if (!date) return
+    const consumedAt = new Date(`${date}T12:00:00`).toISOString()
+    const updatedAt = new Date().toISOString()
+    setEntries(current => current.map(item => item.id === id ? { ...item, consumedAt, updatedAt } : item))
+    setLegacyDateDrafts(current => { const next = { ...current }; delete next[id]; return next })
   }
 
   function editDiaryFood(item: FoodEntry) {
@@ -896,6 +912,7 @@ function App() {
 
         <section className="diary card">
           <div className="diary-toolbar"><div className="diary-date"><strong>{selectedDate === localDateKey(new Date()) ? "Hoje" : formatDate(selectedDate)}</strong><input aria-label="Selecionar data do diário" type="date" value={selectedDate} onChange={event => setSelectedDate(event.target.value)} /></div><label className="search-box"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar no diário" /></label></div>
+          {undatedEntries.length > 0 && <div className="undated-entry-notice"><div><strong>{undatedEntries.length} {undatedEntries.length === 1 ? 'registro antigo sem data' : 'registros antigos sem data'}</strong><small>Escolha a data real de consumo para incluir esses itens no histórico e nos relatórios.</small></div><div className="undated-entry-list">{undatedEntries.map(item => <div className="undated-entry-row" key={item.id}><span>{item.name}</span><div><input aria-label={'Data de consumo de ' + item.name} type="date" value={legacyDateDrafts[item.id] ?? ''} onChange={event => setLegacyDateDrafts(current => ({ ...current, [item.id]: event.target.value }))} /><button type="button" className="secondary-button" disabled={!legacyDateDrafts[item.id]} onClick={() => assignLegacyEntryDate(item.id)}>Salvar data</button></div></div>)}</div></div>}
           {mealTypes.map(type => {
             const group = visibleEntries.filter(item => item.meal === type)
             const mealCalories = group.reduce((sum, item) => sum + item.calories, 0)
