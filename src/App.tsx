@@ -994,6 +994,11 @@ function App() {
           </div>
         </header>
 
+        <nav className="mobile-section-nav" aria-label="Seções do MacroTrack">
+          <button type="button" className={activeTab === 'food' ? 'mobile-section-tab active' : 'mobile-section-tab'} onClick={() => setActiveTab('food')}><Utensils size={17} /> Alimentação</button>
+          <button type="button" className={activeTab === 'exercise' ? 'mobile-section-tab active' : 'mobile-section-tab'} onClick={() => setActiveTab('exercise')}><Dumbbell size={17} /> Exercícios</button>
+        </nav>
+
         {!user && <section className="account-panel card">
           <div className="account-content">
             <div><strong>Sincronize seus dados com segurança</strong><p>Entre ou crie uma conta para manter seu diário disponível em outros dispositivos.</p></div>
