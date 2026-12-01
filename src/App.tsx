@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
-  Activity, Apple, ArrowDown, ArrowUpRight, AudioLines, Camera, Check,
+  Activity, Apple, ArrowUpRight, AudioLines, Camera, Check,
   ChevronDown, CircleHelp, Flame, Leaf, Moon, Plus, Search, Settings2,
   Sun, Target, Trash2, Utensils, X
 } from 'lucide-react'
