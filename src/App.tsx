@@ -97,8 +97,7 @@ function App() {
   const [activityDistance, setActivityDistance] = useState('')
   const [activityMessage, setActivityMessage] = useState('')
   const [activityBusy, setActivityBusy] = useState(false)
-  const [hevySyncBusy, setHevySyncBusy] = useState(false)
-  const [hevySyncMessage, setHevySyncMessage] = useState('')
+  const [activeTab, setActiveTab] = useState<'food' | 'exercise'>('food')
   const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
 
 
@@ -438,29 +437,6 @@ function App() {
     setModalOpen(false); resetForm()
   }
 
-  async function syncHevy() {
-    if (!user) {
-      setHevySyncMessage('Entre na sua conta MacroTrack antes de sincronizar.')
-      return
-    }
-    setHevySyncBusy(true)
-    setHevySyncMessage('')
-    try {
-      const service = await import('./services/integrations')
-      const result = await service.syncHevyWorkouts()
-      const [savedActivities, connections] = await Promise.all([
-        service.fetchActivityEntries(),
-        service.fetchIntegrationConnections(),
-      ])
-      setActivities(savedActivities)
-      setIntegrationConnections(connections)
-      setHevySyncMessage(result.message + (result.truncated ? ' Foram importados os 100 treinos mais recentes. Sincronize novamente após revisar o histórico.' : ''))
-    } catch (error) {
-      setHevySyncMessage(error instanceof Error ? error.message : 'Não foi possível sincronizar com o Hevy.')
-    } finally {
-      setHevySyncBusy(false)
-    }
-  }
 
   async function addActivity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -537,11 +513,9 @@ function App() {
       <aside className="sidebar">
         <a className="brand" href="#"><span className="brand-mark"><Activity size={21} /></span><span>macro<span className="brand-accent">track</span></span></a>
         <div className="side-label">MENU PRINCIPAL</div>
-        <nav className="nav-list">
-          <a className="nav-item active" href="#"><Utensils size={18} /> Diário alimentar</a>
-          <a className="nav-item" href="#resumo"><Activity size={18} /> Meu progresso</a>
-          <a className="nav-item" href="#metas"><Target size={18} /> Minhas metas</a>
-          <a className="nav-item" href="#atividades"><Dumbbell size={18} /> Atividades físicas</a>
+        <nav className="nav-list" aria-label="Seções do MacroTrack">
+          <button type="button" className={activeTab === "food" ? "nav-item active" : "nav-item"} onClick={() => setActiveTab("food")}><Utensils size={18} /> Alimentação</button>
+          <button type="button" className={activeTab === "exercise" ? "nav-item active" : "nav-item"} onClick={() => setActiveTab("exercise")}><Dumbbell size={18} /> Exercícios</button>
         </nav>
         <div className="sidebar-bottom">
           <div className="tip-card"><span className="tip-icon"><Leaf size={17} /></span><strong>Pequenos hábitos, grandes resultados.</strong><p>A consistência importa mais que a perfeição.</p></div>
@@ -573,6 +547,8 @@ function App() {
           </div>}
           {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
         </section>
+        {activeTab === 'food' ? (
+          <>
         <section className="welcome">
           <div><div className="eyebrow">SEU RESUMO DIÁRIO</div><h1>Seu dia, <span>em equilíbrio.</span></h1><p>Acompanhe sua alimentação e mantenha o foco nos seus objetivos.</p></div>
           <div className="streak"><span className="streak-icon"><Flame size={19} /></span><div><strong>3 dias</strong><small>de consistência</small></div></div>
@@ -637,6 +613,37 @@ function App() {
           {undatedEntries.length > 0 && <p className="undated-note">{undatedEntries.length} registros antigos não possuem data salva. Eles foram preservados, mas não entram nas métricas históricas até que uma data seja atribuída.</p>}
         </section>
 
+        <section className="section-heading" id="metas"><div><div className="eyebrow">ACOMPANHAMENTO</div><h2>Seu diário alimentar</h2></div><button className="primary-button" onClick={() => setModalOpen(true)}><Plus size={17} /> Adicionar alimento</button></section>
+
+        <section className="diary card">
+          <div className="diary-toolbar"><div className="diary-date"><strong>{selectedDate === localDateKey(new Date()) ? "Hoje" : formatDate(selectedDate)}</strong><input aria-label="Selecionar data do diário" type="date" value={selectedDate} onChange={event => setSelectedDate(event.target.value)} /></div><label className="search-box"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar no diário" /></label></div>
+          {mealTypes.map(type => {
+            const group = visibleEntries.filter(item => item.meal === type)
+            const mealCalories = group.reduce((sum, item) => sum + item.calories, 0)
+            return <div className="meal-group" key={type}>
+              <div className="meal-heading"><div className="meal-title"><span className="meal-dot" /> <strong>{type}</strong><small>{group.length} {group.length === 1 ? 'item' : 'itens'}</small></div><strong>{number(mealCalories)} kcal</strong></div>
+              {group.length ? group.map(item => <div className="food-row" key={item.id}><div className="food-symbol"><Apple size={17} /></div><div className="food-info"><strong>{item.name}</strong><small>{item.portion}</small></div><div className="food-macros"><span>{decimal(item.protein)}g <small>prot.</small></span><span>{decimal(item.carbs)}g <small>carb.</small></span><span>{decimal(item.fat)}g <small>gord.</small></span></div><strong className="food-calories">{number(item.calories)} <small>kcal</small></strong><button className="remove-button" onClick={() => removeFood(item.id)} aria-label={'Remover ' + item.name}><Trash2 size={15} /></button></div>) : <div className="empty-meal">Nenhum alimento registrado nesta refeição.</div>}
+              <button className="add-meal" onClick={() => { setMeal(type); setModalOpen(true) }}><Plus size={14} /> Adicionar alimento</button>
+            </div>
+          })}
+          <div className="diary-total"><span>Total do dia, {formatDate(selectedDate)}</span><strong>{number(totals.calories)} kcal</strong></div>
+        </section>
+
+          </>
+        ) : (
+          <>
+        <section className="exercise-dashboard">
+          <div className="dashboard-heading">
+            <div><div className="eyebrow">VISÃO GERAL</div><h2>Dashboard de exercícios</h2><p>Resumo das atividades registradas no MacroTrack.</p></div>
+          </div>
+          <div className="metric-summary-grid exercise-metric-grid">
+            <article className="card metric-summary"><span>Atividades registradas</span><strong>{activities.length}</strong><small>Registros no histórico</small></article>
+            <article className="card metric-summary"><span>Tempo acumulado</span><strong>{Math.round(activities.reduce((sum, item) => sum + (item.durationSeconds ?? 0), 0) / 60)} <em>min</em></strong><small>Duração total informada</small></article>
+            <article className="card metric-summary"><span>Calorias registradas</span><strong>{number(activities.reduce((sum, item) => sum + (item.calories ?? 0), 0))} <em>kcal</em></strong><small>Somente atividades com calorias informadas</small></article>
+            <article className="card metric-summary"><span>Treinos do Hevy</span><strong>{activities.filter(item => item.source === "hevy").length}</strong><small>Importados, quando a integração estiver autorizada</small></article>
+          </div>
+        </section>
+
         <section className="activity-section" id="atividades">
           <div className="section-heading activity-heading"><div><div className="eyebrow">MOVIMENTO E TREINOS</div><h2>Atividades físicas</h2></div><span className="activity-count">{activities.length} atividades</span></div>
           <div className="activity-layout">
@@ -663,29 +670,17 @@ function App() {
               {[{ id: 'hevy', name: 'Hevy', detail: 'Treinos e exercícios', icon: <Dumbbell size={18} /> }, { id: 'wellhub', name: 'Wellhub', detail: 'Check-ins e atividades', icon: <Activity size={18} /> }, { id: 'health_connect', name: 'Health Connect', detail: 'Dados de saúde Android', icon: <Watch size={18} /> }, { id: 'apple_health', name: 'Apple Health', detail: 'Dados de saúde iPhone', icon: <AppleIcon size={18} /> }].map(provider => {
                 const connection = integrationConnections.find(item => item.provider === provider.id)
                 const connected = connection?.status === 'connected'
-                return <div className="integration-item" key={provider.id}><span className="integration-icon">{provider.icon}</span><div><strong>{provider.name}</strong><small>{provider.detail}</small></div>{provider.id === 'hevy' ? <span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Aguardando configuração'}</span> : <span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Em preparação'}</span>}{provider.id === 'hevy' && <button className="integration-sync-button" type="button" onClick={() => void syncHevy()} disabled={hevySyncBusy || !user}>{hevySyncBusy ? 'Sincronizando...' : 'Sincronizar'}</button>}</div>
+                return <div className="integration-item" key={provider.id}><span className="integration-icon">{provider.icon}</span><div><strong>{provider.name}</strong><small>{provider.detail}</small></div>{provider.id === 'hevy' ? <span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Aguardando configuração'}</span> : <span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Em preparação'}</span>}</div>
               })}
             </div>
-            {hevySyncMessage && <p className="integration-note" role="status">{hevySyncMessage}</p>}
-            <p className="integration-note">O Hevy usa uma chave privada configurada no servidor. As demais integrações ainda estão em preparação e não acessam suas contas.</p>
+            
+            <p className="integration-note">A integração Hevy está em avaliação. Quando liberada, será somente para leitura de treinos. O MacroTrack não terá permissão para criar ou editar treinos no Hevy.</p>
           </div>
         </section>
 
-        <section className="section-heading" id="metas"><div><div className="eyebrow">ACOMPANHAMENTO</div><h2>Seu diário alimentar</h2></div><button className="primary-button" onClick={() => setModalOpen(true)}><Plus size={17} /> Adicionar alimento</button></section>
 
-        <section className="diary card">
-          <div className="diary-toolbar"><div className="diary-date"><strong>{selectedDate === localDateKey(new Date()) ? "Hoje" : formatDate(selectedDate)}</strong><input aria-label="Selecionar data do diário" type="date" value={selectedDate} onChange={event => setSelectedDate(event.target.value)} /></div><label className="search-box"><Search size={16} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Buscar no diário" /></label></div>
-          {mealTypes.map(type => {
-            const group = visibleEntries.filter(item => item.meal === type)
-            const mealCalories = group.reduce((sum, item) => sum + item.calories, 0)
-            return <div className="meal-group" key={type}>
-              <div className="meal-heading"><div className="meal-title"><span className="meal-dot" /> <strong>{type}</strong><small>{group.length} {group.length === 1 ? 'item' : 'itens'}</small></div><strong>{number(mealCalories)} kcal</strong></div>
-              {group.length ? group.map(item => <div className="food-row" key={item.id}><div className="food-symbol"><Apple size={17} /></div><div className="food-info"><strong>{item.name}</strong><small>{item.portion}</small></div><div className="food-macros"><span>{decimal(item.protein)}g <small>prot.</small></span><span>{decimal(item.carbs)}g <small>carb.</small></span><span>{decimal(item.fat)}g <small>gord.</small></span></div><strong className="food-calories">{number(item.calories)} <small>kcal</small></strong><button className="remove-button" onClick={() => removeFood(item.id)} aria-label={'Remover ' + item.name}><Trash2 size={15} /></button></div>) : <div className="empty-meal">Nenhum alimento registrado nesta refeição.</div>}
-              <button className="add-meal" onClick={() => { setMeal(type); setModalOpen(true) }}><Plus size={14} /> Adicionar alimento</button>
-            </div>
-          })}
-          <div className="diary-total"><span>Total do dia, {formatDate(selectedDate)}</span><strong>{number(totals.calories)} kcal</strong></div>
-        </section>
+          </>
+        )}
         <footer className="footer-note">{!storageReady ? "Carregando seu diário..." : storageAvailable ? user ? cloudStatus + " Seus registros também ficam disponíveis offline neste dispositivo." : "Seus registros são salvos neste dispositivo e continuam disponíveis offline. Entre para ativar a sincronização na nuvem." : "Não foi possível acessar o armazenamento local. Seus registros podem não ser mantidos após fechar o app."} Confira as informações nutricionais antes de tomar decisões alimentares.</footer>
       </main>
 
