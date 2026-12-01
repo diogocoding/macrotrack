@@ -187,7 +187,7 @@ function App() {
   const [activityMessage, setActivityMessage] = useState('')
   const [activityBusy, setActivityBusy] = useState(false)
   const [editingActivityId, setEditingActivityId] = useState<string | null>(null)
-  const activeTab: 'food' | 'exercise' = 'food'
+  const [activeTab, setActiveTab] = useState<'food' | 'body'>('food')
   const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null)
 
 
@@ -989,6 +989,11 @@ function App() {
           </div>
         </header>
 
+        <nav className="section-tab-nav" aria-label="Seções do MacroTrack">
+          <button type="button" className={activeTab === 'food' ? 'active' : ''} aria-current={activeTab === 'food' ? 'page' : undefined} onClick={() => setActiveTab('food')}><Utensils size={16} /> Alimentação</button>
+          <button type="button" className={activeTab === 'body' ? 'active' : ''} aria-current={activeTab === 'body' ? 'page' : undefined} onClick={() => setActiveTab('body')}><Activity size={16} /> Peso e medidas</button>
+        </nav>
+
         {!user && <section className="account-panel card">
           <div className="account-content">
             <div><strong>Sincronize seus dados com segurança</strong><p>Entre ou crie uma conta para manter seu diário disponível em outros dispositivos.</p></div>
@@ -1071,7 +1076,6 @@ function App() {
         </section>
 
         <NutritionInsights entries={datedEntries} goals={macroGoals} />
-        <BodyMetrics user={user} />
 
         <section className="section-heading" id="metas"><div><div className="eyebrow">ACOMPANHAMENTO</div><h2>Seu diário alimentar</h2></div><button className="primary-button" onClick={() => setModalOpen(true)}><Plus size={17} /> Adicionar alimento</button></section>
 
@@ -1092,73 +1096,12 @@ function App() {
 
           </>
         ) : (
-          <>
-        <section className="exercise-dashboard">
-          <div className="dashboard-heading">
-            <div><div className="eyebrow">VISÃO GERAL</div><h2>Dashboard de exercícios</h2><p>{formatRange(periodData.start, periodData.end)}. Dados manuais e importados disponíveis no histórico.</p></div>
-            <div className="period-switch" role="group" aria-label="Período do dashboard de exercícios">
-              <button type="button" className={dashboardPeriod === 'week' ? 'selected' : ''} onClick={() => setDashboardPeriod('week')}>Semana</button>
-              <button type="button" className={dashboardPeriod === 'month' ? 'selected' : ''} onClick={() => setDashboardPeriod('month')}>Mês</button>
-              <button type="button" className={dashboardPeriod === 'custom' ? 'selected' : ''} onClick={() => setDashboardPeriod('custom')}>Personalizado</button>
+          <section className="body-tab-page">
+            <div className="welcome">
+              <div><div className="eyebrow">ACOMPANHAMENTO CORPORAL</div><h1>Peso e <span>medidas.</span></h1><p>Registre sua evolução corporal e acompanhe as mudanças ao longo do tempo.</p></div>
             </div>
-          </div>
-          {dashboardPeriod === 'custom' && <div className="dashboard-custom-range">
-            <label>De <input type="date" value={customStartDate} max={customEndDate} onChange={event => setCustomStartDate(event.target.value)} /></label>
-            <label>Até <input type="date" value={customEndDate} min={customStartDate} onChange={event => setCustomEndDate(event.target.value)} /></label>
-          </div>}
-          <div className="metric-summary-grid exercise-metric-grid">
-            <article className="card metric-summary"><span>Atividades realizadas</span><strong>{activityPeriodData.total}</strong><small>{activityPeriodData.manual} manuais, {activityPeriodData.imported} importadas</small></article>
-            <article className="card metric-summary"><span>Dias com atividade</span><strong>{activityPeriodData.activeDays} <em>dias</em></strong><small>Frequência no período selecionado</small></article>
-            <article className="card metric-summary"><span>Tempo de atividade</span><strong>{number(activityPeriodData.minutes)} <em>min</em></strong><small>{decimal(activityPeriodData.minutes / 60)} horas acumuladas</small></article>
-            <article className="card metric-summary"><span>Calorias registradas</span><strong>{number(activityPeriodData.calories)} <em>kcal</em></strong><small>Somente atividades com calorias informadas</small></article>
-          </div>
-          <article className="card history-card exercise-history-card">
-            <div className="history-card-heading"><div><strong>Duração das atividades</strong><small>Minutos registrados por dia no período</small></div><span>{activityPeriodData.total} atividades</span></div>
-            {activityPeriodData.total > 0 ? <div className="history-chart">
-              <Suspense fallback={<div className="activity-empty">Carregando gráfico...</div>}>
-                <DailyBarChart data={activityPeriodData.rows} dataKey="minutes" unit="min" label="Duração" interval={dashboardPeriod === 'week' ? 0 : 'preserveStartEnd'} />
-              </Suspense>
-            </div> : <div className="activity-empty">Nenhuma atividade registrada neste período. Registre uma atividade para começar a acompanhar sua evolução.</div>}
-            <div className="history-legend"><span>{activityPeriodData.activeDays} de {activityPeriodData.rows.length} dias com atividade</span><span>Atividades sem duração informada não acrescentam minutos ao gráfico.</span></div>
-          </article>
-        </section>
-
-        <section className="activity-section" id="atividades">
-          <div className="section-heading activity-heading"><div><div className="eyebrow">MOVIMENTO E TREINOS</div><h2>Atividades físicas</h2></div><span className="activity-count">{activities.length} atividades</span></div>
-          <div className="activity-layout">
-            <form id="activity-form" className="card activity-form" onSubmit={addActivity}>
-              <strong>{editingActivityId ? 'Editar atividade' : 'Registrar atividade'}</strong>
-              <p>Adicione treinos, caminhadas e outras atividades manualmente.</p>
-              <div className="activity-fields">
-                <label>Tipo<select value={activityType} onChange={event => setActivityType(event.target.value)}><option>Musculação</option><option>Caminhada</option><option>Corrida</option><option>Ciclismo</option><option>Natação</option><option>Esporte</option><option>Outro</option></select></label>
-                <label>Descrição<input value={activityTitle} onChange={event => setActivityTitle(event.target.value)} placeholder="Ex.: Treino de peito e tríceps" required /></label>
-                <div className="activity-field-row"><label>Data<input type="date" value={activityDate} onChange={event => setActivityDate(event.target.value)} required /></label><label>Duração (min)<input type="number" min="1" step="1" value={activityDuration} onChange={event => setActivityDuration(event.target.value)} placeholder="60" required /></label></div>
-                <div className="activity-field-row"><label>Calorias gastas, opcional<input type="number" min="0" step="1" value={activityCalories} onChange={event => setActivityCalories(event.target.value)} placeholder="kcal" /></label><label>Distância em km, opcional<input type="number" min="0" step="0.01" value={activityDistance} onChange={event => setActivityDistance(event.target.value)} placeholder="km" /></label></div>
-              </div>
-              <div className="activity-form-actions">
-                <button className="primary-button" type="submit" disabled={activityBusy}>{activityBusy ? 'Salvando...' : editingActivityId ? 'Salvar alterações' : 'Salvar atividade'}</button>
-                {editingActivityId && <button type="button" className="secondary-button" disabled={activityBusy} onClick={resetActivityForm}>Cancelar edição</button>}
-              </div>
-              {activityMessage && <small className="activity-message" role="status">{activityMessage}</small>}
-            </form>
-            <div className="card activity-history">
-              <div className="activity-history-heading"><strong>Histórico recente</strong><small>Registros manuais e sincronizados</small></div>
-              {activities.length ? <div className="activity-list">{activities.slice(0, 8).map(item => <div className="activity-item" key={item.id}><span className="activity-symbol">{item.activityType.toLowerCase().includes('caminhada') || item.activityType.toLowerCase().includes('corrida') ? <Footprints size={17} /> : <Dumbbell size={17} />}</span><div className="activity-item-info"><strong>{item.title}</strong><small>{item.activityType} · {new Date(item.occurredAt).toLocaleDateString('pt-BR')} · {Math.round((item.durationSeconds ?? 0) / 60)} min</small></div><span className="activity-source">{item.source === 'manual' ? 'Manual' : item.source}</span>{item.source === 'manual' && <div className="activity-actions"><button type="button" className="activity-action-button" aria-label={'Editar ' + item.title} title="Editar atividade" disabled={activityBusy} onClick={() => startEditingActivity(item)}><Pencil size={14} /></button><button type="button" className="activity-action-button danger" aria-label={'Excluir ' + item.title} title="Excluir atividade" disabled={activityBusy} onClick={() => void removeActivity(item)}><Trash2 size={14} /></button></div>}</div>)}</div> : <div className="activity-empty">Nenhuma atividade registrada ainda.</div>}
-            </div>
-          </div>
-          <div className="integration-panel">
-            <div className="integration-heading"><div><strong>Integrações</strong><small>Conexões disponíveis e planejadas</small></div><span>Hevy não conectado ao MacroTrack</span></div>
-            <div className="integration-grid">
-              {[{ id: 'hevy', name: 'Hevy', detail: 'Treinos e exercícios', icon: <Dumbbell size={18} /> }, { id: 'wellhub', name: 'Wellhub', detail: 'Check-ins e atividades', icon: <Activity size={18} /> }, { id: 'health_connect', name: 'Health Connect', detail: 'Dados de saúde Android', icon: <Watch size={18} /> }, { id: 'apple_health', name: 'Apple Health', detail: 'Dados de saúde iPhone', icon: <AppleIcon size={18} /> }].map(provider => {
-                const connection = integrationConnections.find(item => item.provider === provider.id)
-                const connected = connection?.status === 'connected'
-                return <div className="integration-item" key={provider.id}><span className="integration-icon">{provider.icon}</span><div><strong>{provider.name}</strong><small>{provider.detail}</small></div>{provider.id === 'hevy' ? <a className="integration-open-link" href="https://hevy.com" target="_blank" rel="noreferrer">Abrir Hevy <ArrowUpRight size={12} /></a> : <span className={connected ? 'integration-status connected' : 'integration-status'}>{connected ? 'Conectado' : 'Em preparação'}</span>}</div>
-              })}
-            </div>
-            <p className="integration-note">Você já pode usar o conector Hevy no ChatGPT para consultar e analisar seus treinos aqui na conversa. A conexão dentro do MacroTrack não está ativa. A documentação da Hevy proíbe importar treinos para outro aplicativo de acompanhamento, então mantive a sincronização desativada. O botão acima abre sua conta Hevy.</p>
-          </div>
-        </section>
-          </>
+            <BodyMetrics user={user} />
+          </section>
         )}
         <footer className="footer-note">{!storageReady ? "Carregando seu diário..." : storageAvailable ? user ? cloudStatus + " Seus registros também ficam disponíveis offline neste dispositivo." : "Seus registros são salvos neste dispositivo e continuam disponíveis offline. Entre para ativar a sincronização na nuvem." : "Não foi possível acessar o armazenamento local. Seus registros podem não ser mantidos após fechar o app."} Confira as informações nutricionais antes de tomar decisões alimentares.</footer>
       </main>
