@@ -401,6 +401,37 @@ function App() {
     tracked: periodData.rows.filter(day => day.hasData).length,
   }), [periodData, macroGoals])
 
+  const activityPeriodData = useMemo(() => {
+    const startKey = localDateKey(periodData.start)
+    const endKey = localDateKey(periodData.end)
+    const periodActivities = activities.filter(item => {
+      const timestamp = Date.parse(item.occurredAt)
+      if (!Number.isFinite(timestamp)) return false
+      const date = localDateKey(new Date(timestamp))
+      return date >= startKey && date <= endKey
+    })
+    const rows = periodData.rows.map(day => {
+      const dayActivities = periodActivities.filter(item => localDateKey(new Date(item.occurredAt)) === day.date)
+      return {
+        date: day.date,
+        label: day.label,
+        sessions: dayActivities.length,
+        minutes: Math.round(dayActivities.reduce((sum, item) => sum + (item.durationSeconds ?? 0), 0) / 60),
+        calories: dayActivities.reduce((sum, item) => sum + (item.calories ?? 0), 0),
+      }
+    })
+    return {
+      rows,
+      activities: periodActivities,
+      total: periodActivities.length,
+      activeDays: rows.filter(day => day.sessions > 0).length,
+      minutes: rows.reduce((sum, day) => sum + day.minutes, 0),
+      calories: rows.reduce((sum, day) => sum + day.calories, 0),
+      manual: periodActivities.filter(item => item.source === 'manual').length,
+      imported: periodActivities.filter(item => item.source !== 'manual').length,
+    }
+  }, [activities, periodData])
+
   function downloadPeriodExport(format: 'json' | 'csv') {
     const startKey = localDateKey(periodData.start)
     const endKey = localDateKey(periodData.end)
@@ -992,14 +1023,38 @@ function App() {
           <>
         <section className="exercise-dashboard">
           <div className="dashboard-heading">
-            <div><div className="eyebrow">VISÃO GERAL</div><h2>Dashboard de exercícios</h2><p>Resumo das atividades registradas no MacroTrack.</p></div>
+            <div><div className="eyebrow">VISÃO GERAL</div><h2>Dashboard de exercícios</h2><p>{formatRange(periodData.start, periodData.end)}. Dados manuais e importados disponíveis no histórico.</p></div>
+            <div className="period-switch" role="group" aria-label="Período do dashboard de exercícios">
+              <button type="button" className={dashboardPeriod === 'week' ? 'selected' : ''} onClick={() => setDashboardPeriod('week')}>Semana</button>
+              <button type="button" className={dashboardPeriod === 'month' ? 'selected' : ''} onClick={() => setDashboardPeriod('month')}>Mês</button>
+              <button type="button" className={dashboardPeriod === 'custom' ? 'selected' : ''} onClick={() => setDashboardPeriod('custom')}>Personalizado</button>
+            </div>
           </div>
+          {dashboardPeriod === 'custom' && <div className="dashboard-custom-range">
+            <label>De <input type="date" value={customStartDate} max={customEndDate} onChange={event => setCustomStartDate(event.target.value)} /></label>
+            <label>Até <input type="date" value={customEndDate} min={customStartDate} onChange={event => setCustomEndDate(event.target.value)} /></label>
+          </div>}
           <div className="metric-summary-grid exercise-metric-grid">
-            <article className="card metric-summary"><span>Atividades registradas</span><strong>{activities.length}</strong><small>Registros no histórico</small></article>
-            <article className="card metric-summary"><span>Tempo acumulado</span><strong>{Math.round(activities.reduce((sum, item) => sum + (item.durationSeconds ?? 0), 0) / 60)} <em>min</em></strong><small>Duração total informada</small></article>
-            <article className="card metric-summary"><span>Calorias registradas</span><strong>{number(activities.reduce((sum, item) => sum + (item.calories ?? 0), 0))} <em>kcal</em></strong><small>Somente atividades com calorias informadas</small></article>
-            <article className="card metric-summary"><span>Treinos do Hevy</span><strong>{activities.filter(item => item.source === "hevy").length}</strong><small>Importados, quando a integração estiver autorizada</small></article>
+            <article className="card metric-summary"><span>Atividades realizadas</span><strong>{activityPeriodData.total}</strong><small>{activityPeriodData.manual} manuais, {activityPeriodData.imported} importadas</small></article>
+            <article className="card metric-summary"><span>Dias com atividade</span><strong>{activityPeriodData.activeDays} <em>dias</em></strong><small>Frequência no período selecionado</small></article>
+            <article className="card metric-summary"><span>Tempo de atividade</span><strong>{number(activityPeriodData.minutes)} <em>min</em></strong><small>{decimal(activityPeriodData.minutes / 60)} horas acumuladas</small></article>
+            <article className="card metric-summary"><span>Calorias registradas</span><strong>{number(activityPeriodData.calories)} <em>kcal</em></strong><small>Somente atividades com calorias informadas</small></article>
           </div>
+          <article className="card history-card exercise-history-card">
+            <div className="history-card-heading"><div><strong>Duração das atividades</strong><small>Minutos registrados por dia no período</small></div><span>{activityPeriodData.total} atividades</span></div>
+            {activityPeriodData.total > 0 ? <div className="history-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={activityPeriodData.rows} margin={{ top: 12, right: 8, left: -18, bottom: 2 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                  <XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} interval={dashboardPeriod === 'week' ? 0 : 'preserveStartEnd'} />
+                  <YAxis tick={{ fill: 'var(--muted)', fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <Tooltip formatter={(value) => [`${number(Number(value))} min`, 'Duração']} labelFormatter={(label) => `Dia ${label}`} contentStyle={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }} />
+                  <Bar dataKey="minutes" name="Duração" fill="var(--accent)" radius={[5, 5, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div> : <div className="activity-empty">Nenhuma atividade registrada neste período. Registre uma atividade para começar a acompanhar sua evolução.</div>}
+            <div className="history-legend"><span>{activityPeriodData.activeDays} de {activityPeriodData.rows.length} dias com atividade</span><span>Atividades sem duração informada não acrescentam minutos ao gráfico.</span></div>
+          </article>
         </section>
 
         <section className="activity-section" id="atividades">
