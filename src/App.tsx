@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   Activity, Apple, ArrowUpRight, AudioLines, Camera, Check,
@@ -10,7 +10,7 @@ import type { ActivityEntry, FoodEntry, MealType, IntegrationConnection } from '
 import { loadEntries, saveEntries } from './storage'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import type { User } from '@supabase/supabase-js'
-import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+const DailyBarChart = lazy(() => import('./components/DailyBarChart'))
 
 type InputMode = 'search' | 'library' | 'audio' | 'photo'
 type SaveMode = 'confirm' | 'automatic'
@@ -1038,16 +1038,9 @@ function App() {
           <article className="card history-card">
             <div className="history-card-heading"><div><strong>Consumo de calorias</strong><small>Comparação diária com sua meta</small></div><span>{achievedDays.tracked}/{periodData.rows.length} dias registrados</span></div>
             <div className="history-chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={periodData.rows} margin={{ top: 12, right: 8, left: -18, bottom: 2 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                  <XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} interval={dashboardPeriod === 'week' ? 0 : 'preserveStartEnd'} />
-                  <YAxis tick={{ fill: 'var(--muted)', fontSize: 10 }} axisLine={false} tickLine={false} />
-                  <Tooltip formatter={(value) => [`${number(Number(value))} kcal`, 'Consumo']} labelFormatter={(label) => `Dia ${label}`} contentStyle={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }} />
-                  <ReferenceLine y={macroGoals.calories} stroke="var(--muted)" strokeDasharray="5 4" />
-                  <Bar dataKey="calories" name="Calorias" fill="var(--accent)" radius={[5, 5, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <Suspense fallback={<div className="activity-empty">Carregando gráfico...</div>}>
+                <DailyBarChart data={periodData.rows} dataKey="calories" unit="kcal" label="Consumo" interval={dashboardPeriod === 'week' ? 0 : 'preserveStartEnd'} goal={macroGoals.calories} />
+              </Suspense>
             </div>
             <div className="history-legend"><span><i /> Meta diária: {number(macroGoals.calories)} kcal</span><span>Os dias sem registros aparecem zerados, não como metas perdidas.</span></div>
           </article>
@@ -1104,15 +1097,9 @@ function App() {
           <article className="card history-card exercise-history-card">
             <div className="history-card-heading"><div><strong>Duração das atividades</strong><small>Minutos registrados por dia no período</small></div><span>{activityPeriodData.total} atividades</span></div>
             {activityPeriodData.total > 0 ? <div className="history-chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={activityPeriodData.rows} margin={{ top: 12, right: 8, left: -18, bottom: 2 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                  <XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} interval={dashboardPeriod === 'week' ? 0 : 'preserveStartEnd'} />
-                  <YAxis tick={{ fill: 'var(--muted)', fontSize: 10 }} axisLine={false} tickLine={false} />
-                  <Tooltip formatter={(value) => [`${number(Number(value))} min`, 'Duração']} labelFormatter={(label) => `Dia ${label}`} contentStyle={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }} />
-                  <Bar dataKey="minutes" name="Duração" fill="var(--accent)" radius={[5, 5, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <Suspense fallback={<div className="activity-empty">Carregando gráfico...</div>}>
+                <DailyBarChart data={activityPeriodData.rows} dataKey="minutes" unit="min" label="Duração" interval={dashboardPeriod === 'week' ? 0 : 'preserveStartEnd'} />
+              </Suspense>
             </div> : <div className="activity-empty">Nenhuma atividade registrada neste período. Registre uma atividade para começar a acompanhar sua evolução.</div>}
             <div className="history-legend"><span>{activityPeriodData.activeDays} de {activityPeriodData.rows.length} dias com atividade</span><span>Atividades sem duração informada não acrescentam minutos ao gráfico.</span></div>
           </article>
