@@ -94,5 +94,5 @@ Observações:
 - Push exige HTTPS e suporte a Push API e Service Worker.
 - A permissão do navegador precisa estar ativa.
 - O envio programado depende da Edge Function e do cron do Supabase.
-- A contagem dos lembretes usa registros sincronizados em `food_entries`. Registros ainda não sincronizados no dispositivo não entram no cálculo do servidor.
+- A contagem dos lembretes usa registros sincronizados em `food_entries`, considerando `consumed_at` ou, para registros antigos sem essa informação, `created_at`, da mesma forma que o diário recupera esses registros. Registros ainda não sincronizados no dispositivo não entram no cálculo do servidor.
 - Os horários seguem o fuso horário registrado pelo dispositivo.
