@@ -265,3 +265,7 @@ button{cursor:pointer}
 .custom-food-form-actions{display:flex;gap:7px;flex-wrap:wrap}
 .food-row>.remove-button{flex-shrink:0}
 @media(max-width:480px){.custom-food-item{grid-template-columns:1fr}.custom-food-actions{justify-content:flex-end}}
+
+/* Identificação discreta da origem dos alimentos na pesquisa unificada */
+.custom-food-origin{justify-self:start;margin:0 10px 7px;padding:2px 6px;border:1px solid var(--border);border-radius:5px;color:var(--muted);font-size:9px;line-height:1.4}
+.catalog-panel>.eyebrow{margin-top:3px}
