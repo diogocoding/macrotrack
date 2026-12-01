@@ -10,7 +10,7 @@ import type { FoodEntry, MealType } from './types'
 import { loadEntries, saveEntries } from './storage'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import type { User } from '@supabase/supabase-js'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 type InputMode = 'manual' | 'search' | 'audio' | 'photo'
 type SaveMode = 'confirm' | 'automatic'
@@ -522,6 +522,7 @@ function App() {
                   <XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} interval={dashboardPeriod === 'month' ? 2 : 0} />
                   <YAxis tick={{ fill: 'var(--muted)', fontSize: 10 }} axisLine={false} tickLine={false} />
                   <Tooltip formatter={(value) => [`${number(Number(value))} kcal`, 'Consumo']} labelFormatter={(label) => `Dia ${label}`} contentStyle={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)' }} />
+                  <ReferenceLine y={macroGoals.calories} stroke="var(--muted)" strokeDasharray="5 4" />
                   <Bar dataKey="calories" name="Calorias" fill="var(--accent)" radius={[5, 5, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -617,6 +618,16 @@ function App() {
       </div>}
     </div>
   )
+}
+
+function MetricSummary({ label, value, total, detail }: { label: string; value: number; total: number; detail: string }) {
+  const missed = Math.max(total - value, 0)
+  return <article className="card metric-summary">
+    <span>{label}</span>
+    <strong>{value}<em>/{total} dias</em></strong>
+    <small>{detail}</small>
+    <small>{missed} {missed === 1 ? 'dia não atingido' : 'dias não atingidos'}</small>
+  </article>
 }
 
 function MacroLine({ label, value, goal, color }: { label: string; value: number; goal: number; color: string }) {
