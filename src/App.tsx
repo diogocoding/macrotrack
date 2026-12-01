@@ -8,6 +8,7 @@ import {
 import { goals, mealTypes } from './data'
 import NutritionInsights from './components/NutritionInsights'
 import BodyMetrics from './components/BodyMetrics'
+import ProteinReminder from './components/ProteinReminder'
 import type { ActivityEntry, FoodEntry, MealType, IntegrationConnection } from './types'
 import { loadEntries, saveEntries } from './storage'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
@@ -1031,6 +1032,8 @@ function App() {
             </div>
           </article>
         </section>
+
+        <ProteinReminder consumed={totals.protein} goal={macroGoals.protein} user={user} date={selectedDate} isToday={selectedDate === localDateKey(new Date())} />
 
         <section className="dashboard-section" aria-labelledby="dashboard-title">
           <div className="dashboard-heading">
