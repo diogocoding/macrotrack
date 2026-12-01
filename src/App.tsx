@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import {
   Activity, Apple, ArrowUpRight, AudioLines, Camera, Check,
   ChevronDown, CircleHelp, Flame, Leaf, Moon, Plus, Search, Settings2,
-  Sun, Target, Trash2, Utensils, X, Dumbbell, Footprints, Watch, Apple as AppleIcon
+  Sun, Trash2, Utensils, X, Dumbbell, Footprints, Watch, Apple as AppleIcon
 } from 'lucide-react'
 import { goals, mealTypes } from './data'
 import type { ActivityEntry, FoodEntry, MealType, IntegrationConnection } from './types'
