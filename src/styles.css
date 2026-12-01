@@ -370,3 +370,8 @@ button{cursor:pointer}
 .body-record small,.body-record span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:760px){.nutrition-insights-grid,.body-metrics-layout{grid-template-columns:1fr}.body-metrics-summary{grid-template-columns:1fr}}
 @media(max-width:480px){.barcode-form{flex-direction:column}.barcode-form .primary-button{width:100%}}
+
+
+/* Navegação principal para telas pequenas */
+.mobile-section-nav{display:none}
+@media(max-width:760px){.mobile-section-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 0 4px;position:sticky;top:0;z-index:4;background:var(--bg)}.mobile-section-tab{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 8px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--muted);font-size:12px;font-weight:700}.mobile-section-tab.active{border-color:var(--accent);background:var(--accent-dark);color:var(--accent)}}
