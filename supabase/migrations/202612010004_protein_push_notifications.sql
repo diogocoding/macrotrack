@@ -62,8 +62,8 @@ as $$
     join auth.users u on u.id = s.user_id
     left join public.food_entries f
       on f.user_id = s.user_id
-      and f.consumed_at >= (date_trunc('day', now() at time zone s.timezone) at time zone s.timezone)
-      and f.consumed_at < ((date_trunc('day', now() at time zone s.timezone) + interval '1 day') at time zone s.timezone)
+      and coalesce(f.consumed_at, f.created_at) >= (date_trunc('day', now() at time zone s.timezone) at time zone s.timezone)
+      and coalesce(f.consumed_at, f.created_at) < ((date_trunc('day', now() at time zone s.timezone) + interval '1 day') at time zone s.timezone)
     where s.enabled = true
     group by s.user_id, s.endpoint, s.p256dh, s.auth, u.raw_user_meta_data, s.timezone
   ),
