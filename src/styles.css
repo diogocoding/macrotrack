@@ -332,3 +332,41 @@ button{cursor:pointer}
 @media(max-width:600px){.activity-item{flex-wrap:wrap}.activity-actions{margin-left:auto}}
 
 .integration-open-link{display:inline-flex;align-items:center;gap:4px;color:var(--accent);font-size:9px;font-weight:700;text-decoration:none;white-space:nowrap}.integration-open-link:hover{text-decoration:underline}
+
+
+/* Inteligência nutricional e evolução corporal */
+.nutrition-insights-section,.body-metrics-section{margin:28px 0}
+.nutrition-insights-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.nutrition-insight-card,.barcode-card,.body-metrics-form,.body-history{padding:17px}
+.nutrition-insight-card .history-card-heading strong,.barcode-card .history-card-heading strong,.body-history .activity-history-heading strong{display:flex;align-items:center;gap:7px}
+.nutrition-average-grid,.nutrition-plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.nutrition-average-grid>div,.nutrition-plan-grid>div{padding:11px;border-radius:9px;background:var(--panel-2)}
+.nutrition-average-grid strong,.nutrition-average-grid small,.nutrition-plan-grid span,.nutrition-plan-grid strong{display:block}
+.nutrition-average-grid strong,.nutrition-plan-grid strong{font-size:16px;font-weight:800}
+.nutrition-average-grid small,.nutrition-plan-grid span{margin-top:4px;color:var(--muted);font-size:10px}
+.nutrition-suggestions{display:grid;gap:9px;padding-left:18px;color:var(--muted);font-size:11px;line-height:1.55}
+.nutrition-plan-intro{color:var(--muted);font-size:11px;line-height:1.5}
+.barcode-card{margin-top:13px}
+.barcode-form{display:flex;gap:8px;margin-top:13px}
+.barcode-form input{flex:1;min-width:0;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--panel-2);color:var(--text);font:inherit}
+.barcode-product{display:grid;gap:5px;margin-top:12px;padding:12px;background:var(--panel-2);border-radius:9px;font-size:11px}
+.barcode-product small{color:var(--muted)}
+.body-metrics-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:13px}
+.body-metrics-summary .metric-summary{padding:15px}
+.body-metrics-summary .metric-summary span,.body-metrics-summary .metric-summary small{display:block;color:var(--muted);font-size:10px;line-height:1.5}
+.body-metrics-summary .metric-summary strong{display:block;margin:8px 0;font:800 22px Manrope,sans-serif}
+.body-metrics-summary .metric-summary em{font:500 11px 'DM Sans',sans-serif;color:var(--muted);font-style:normal}
+.body-metrics-layout{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1.2fr);gap:13px}
+.body-metrics-form{display:grid;align-content:start;gap:11px}
+.body-metrics-form>strong{display:flex;align-items:center;gap:7px}
+.body-metrics-form label{display:grid;gap:5px;color:var(--muted);font-size:10px}
+.body-metrics-form input{width:100%;min-width:0;padding:9px;border:1px solid var(--border);border-radius:7px;background:var(--panel-2);color:var(--text);font:inherit}
+.body-measure-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.body-history{min-width:0}
+.body-record-list{display:grid;gap:0;margin-top:10px}
+.body-record{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--border)}
+.body-record>div{display:grid;gap:4px;min-width:0}
+.body-record strong{font-size:13px}
+.body-record small,.body-record span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+@media(max-width:760px){.nutrition-insights-grid,.body-metrics-layout{grid-template-columns:1fr}.body-metrics-summary{grid-template-columns:1fr}}
+@media(max-width:480px){.barcode-form{flex-direction:column}.barcode-form .primary-button{width:100%}}
