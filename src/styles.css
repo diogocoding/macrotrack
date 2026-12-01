@@ -241,3 +241,7 @@ button{cursor:pointer}
 .integration-note{font-size:9px;line-height:1.5;color:var(--muted);margin:12px 0 0}
 @media(max-width:900px){.activity-layout{grid-template-columns:1fr}}
 @media(max-width:600px){.integration-grid{grid-template-columns:1fr}.integration-heading{align-items:flex-start;flex-direction:column}.activity-history-heading{align-items:flex-start;flex-direction:column}.activity-field-row{gap:7px}}
+
+
+.integration-sync-button{border:1px solid var(--border);background:var(--accent-dark);color:var(--accent);border-radius:7px;padding:7px 9px;font-size:9px;font-weight:700;white-space:nowrap;cursor:pointer}
+.integration-sync-button:disabled{opacity:.45;cursor:not-allowed}
