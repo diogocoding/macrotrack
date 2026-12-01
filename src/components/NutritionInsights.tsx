@@ -13,7 +13,6 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
   const readerRef = useRef<BrowserMultiFormatReader | null>(null)
   const controlsRef = useRef<{ stop: () => void } | null>(null)
   const [barcodeResult, setBarcodeResult] = useState('')
-  const [barcodeBusy, setBarcodeBusy] = useState(false)
   const [foodResult, setFoodResult] = useState<{name:string; brand:string; kcal:number; protein:number; carbs:number; fat:number} | null>(null)
   const days = useMemo(() => {
     const map = new Map<string, DaySummary>()
@@ -39,7 +38,7 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
   async function lookupBarcode(rawCode: string) {
     const code = rawCode.trim()
     if (!/^\d{8,14}$/.test(code)) { setBarcodeResult('Digite um código de barras com 8 a 14 números.'); return }
-    setBarcodeBusy(true); setBarcodeResult(''); setFoodResult(null)
+    setBarcodeResult(''); setFoodResult(null)
     try {
       const response = await fetch('https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '.json')
       if (!response.ok) throw new Error('Não foi possível consultar o catálogo.')
@@ -50,7 +49,6 @@ export default function NutritionInsights({ entries, goals }: { entries: FoodEnt
       setFoodResult({ name:product.product_name || 'Produto sem nome informado', brand:product.brands || 'Marca não informada', kcal:Number(n['energy-kcal_100g'] ?? 0), protein:Number(n.proteins_100g ?? 0), carbs:Number(n.carbohydrates_100g ?? 0), fat:Number(n.fat_100g ?? 0) })
       setBarcodeResult('Valores por 100 g, conforme cadastro comunitário do Open Food Facts. Confira o rótulo físico.')
     } catch (error) { setBarcodeResult(error instanceof Error ? error.message : 'Falha ao consultar o código.') }
-    finally { setBarcodeBusy(false) }
   }
 
   async function startBarcodeCamera() {
