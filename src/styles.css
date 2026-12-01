@@ -418,3 +418,30 @@ button{cursor:pointer}
 .body-metrics-summary:has(+ .body-goal-panel) .metric-summary{min-width:0}
 @media(max-width:760px){.body-goal-panel{grid-template-columns:1fr}.body-measure-charts{grid-template-columns:1fr}.body-chart{height:230px}}
 @media(max-width:480px){.body-goal-panel form{align-items:stretch}.body-goal-panel form label{width:100%}.body-goal-panel form input{width:100%}.body-goal-panel form .secondary-button{flex:1}.body-chart-card{padding:13px}.body-small-chart{height:175px}}
+
+/* Fotos privadas de evolução corporal */
+.body-photo-section{margin:28px 0}
+.body-photo-gallery{display:grid;gap:12px;margin-top:14px}
+.body-photo-date-group,.body-photo-compare{padding:15px}
+.body-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:9px;margin-top:12px}
+.body-photo-thumb{display:grid;gap:5px;min-width:0}
+.body-photo-thumb img,.body-photo-comparison img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:var(--panel-2)}
+.body-photo-thumb a{color:var(--accent);font-size:10px;text-decoration:none}
+.body-photo-empty{padding:22px;color:var(--muted);font-size:11px}
+.body-photo-compare{margin-top:14px}
+.body-photo-compare>strong{font-size:13px}
+.body-photo-compare-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.body-photo-compare-controls label{display:grid;gap:5px;color:var(--muted);font-size:10px}
+.body-photo-compare-controls select{width:100%;padding:9px;border:1px solid var(--border);border-radius:7px;background:var(--panel-2);color:var(--text);font:inherit}
+.body-photo-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:15px}
+.body-photo-comparison>div{min-width:0}
+.body-photo-comparison>div>strong{font-size:11px}
+.body-photo-comparison .body-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.body-photo-upload{padding:10px;border:1px dashed var(--border);border-radius:8px}
+.body-photo-upload span{display:flex;align-items:center;gap:6px;color:var(--text);font-weight:700}
+.body-photo-upload input{padding:7px;border:0!important;background:transparent!important}
+.body-photo-upload small{color:var(--muted);font-size:10px}
+.body-photo-selected{display:grid;gap:5px}
+.body-photo-selected span{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--muted);font-size:10px}
+.body-photo-selected button{display:grid;place-items:center;border:0;background:transparent;color:var(--muted);cursor:pointer}
+@media(max-width:480px){.body-photo-compare-controls,.body-photo-comparison{grid-template-columns:1fr}.body-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
