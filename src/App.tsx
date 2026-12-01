@@ -152,6 +152,7 @@ function App() {
   const [fat, setFat] = useState('4')
   const [query, setQuery] = useState('')
   const [profileOpen, setProfileOpen] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [macroGoals, setMacroGoals] = useState(goals)
   const [goalDraft, setGoalDraft] = useState(goals)
   const [foodCatalog, setFoodCatalog] = useState<Array<{ id: number; description: string; category: string }>>([])
@@ -788,12 +789,23 @@ function App() {
           <div className="top-actions">
             <button className="icon-button" aria-label="Ajuda"><CircleHelp size={18} /></button><button className="secondary-button" onClick={() => { setGoalDraft(macroGoals); setProfileOpen(true) }}>Perfil e metas</button>
             <button className="icon-button" aria-label="Alternar tema" onClick={() => setDark(!dark)}>{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
-            <button className="avatar small-avatar">D</button>
+            <div className="profile-menu-wrap">
+              <button className="avatar small-avatar profile-trigger" aria-label="Abrir menu da conta" aria-expanded={profileMenuOpen} onClick={() => setProfileMenuOpen(value => !value)}>{user?.email?.charAt(0).toUpperCase() || 'D'}</button>
+              {profileMenuOpen && <div className="profile-dropdown" role="menu">
+                {user ? <>
+                  <div className="profile-dropdown-account"><span className="profile-dropdown-avatar">{user.email?.charAt(0).toUpperCase() || 'D'}</span><div><strong>Conta conectada</strong><small>{user.email}</small></div></div>
+                  <div className="profile-dropdown-status"><span className={syncUserId === user.id ? 'status-dot connected' : 'status-dot'} />{cloudStatus}</div>
+                  <button role="menuitem" onClick={() => { setSyncAttempt(value => value + 1); setProfileMenuOpen(false) }}>Sincronizar agora</button>
+                  <button role="menuitem" onClick={() => { setProfileMenuOpen(false); void registerPasskey() }} disabled={authBusy}>{authBusy ? 'Aguarde...' : 'Cadastrar biometria'}</button>
+                  <button role="menuitem" className="profile-dropdown-logout" onClick={() => { setProfileMenuOpen(false); void signOut() }}>Sair da conta</button>
+                </> : <div className="profile-dropdown-guest"><strong>Modo visitante</strong><small>Entre na sua conta para sincronizar seus dados.</small></div>}
+              </div>}
+            </div>
           </div>
         </header>
 
-        <section className="account-panel card">
-          {user ? <div className="account-row"><div><strong>Conta conectada</strong><small>{user.email} · {cloudStatus}</small></div><div className="account-actions"><button className="secondary-button" onClick={() => void registerPasskey()} disabled={authBusy}>{authBusy ? 'Aguarde...' : 'Cadastrar biometria'}</button><button className="secondary-button" onClick={() => setSyncAttempt(value => value + 1)}>Sincronizar agora</button><button className="secondary-button" onClick={signOut}>Sair</button></div></div> : <div className="account-content">
+        {!user && <section className="account-panel card">
+          <div className="account-content">
             <div><strong>Sincronize seus dados com segurança</strong><p>Entre ou crie uma conta para manter seu diário disponível em outros dispositivos.</p></div>
             {isSupabaseConfigured && <form className="auth-form" onSubmit={submitAuth}>
               <input type="email" autoComplete="email" required placeholder="Seu e-mail" value={email} onChange={event => setEmail(event.target.value)} />
@@ -804,7 +816,7 @@ function App() {
             </form>}
           </div>}
           {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
-        </section>
+        </section>}
         {activeTab === 'food' ? (
           <>
         <section className="welcome">
