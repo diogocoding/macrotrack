@@ -6,6 +6,8 @@ import {
   Sun, Trash2, Utensils, X, Dumbbell, Footprints, Watch, Apple as AppleIcon
 } from 'lucide-react'
 import { goals, mealTypes } from './data'
+import NutritionInsights from './components/NutritionInsights'
+import BodyMetrics from './components/BodyMetrics'
 import type { ActivityEntry, FoodEntry, MealType, IntegrationConnection } from './types'
 import { loadEntries, saveEntries } from './storage'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
@@ -1073,6 +1075,8 @@ function App() {
           {undatedEntries.length > 0 && <p className="undated-note">{undatedEntries.length} registros antigos não possuem data salva. Eles foram preservados, mas não entram nas métricas históricas até que uma data seja atribuída.</p>}
         </section>
 
+        <NutritionInsights entries={datedEntries} goals={macroGoals} />
+
         <section className="section-heading" id="metas"><div><div className="eyebrow">ACOMPANHAMENTO</div><h2>Seu diário alimentar</h2></div><button className="primary-button" onClick={() => setModalOpen(true)}><Plus size={17} /> Adicionar alimento</button></section>
 
         <section className="diary card">
@@ -1158,6 +1162,7 @@ function App() {
             <p className="integration-note">Você já pode usar o conector Hevy no ChatGPT para consultar e analisar seus treinos aqui na conversa. A conexão dentro do MacroTrack não está ativa. A documentação da Hevy proíbe importar treinos para outro aplicativo de acompanhamento, então mantive a sincronização desativada. O botão acima abre sua conta Hevy.</p>
           </div>
         </section>
+        <BodyMetrics user={user} />
 
 
           </>
