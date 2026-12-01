@@ -255,3 +255,13 @@ button{cursor:pointer}
 .exercise-metric-grid .metric-summary strong{display:block;font:800 25px Manrope,sans-serif;margin:9px 0 3px}
 .exercise-metric-grid .metric-summary strong em{font:500 11px 'DM Sans',sans-serif;color:var(--muted);font-style:normal}
 @media(max-width:600px){.exercise-metric-grid .metric-summary{min-height:105px}}
+
+
+/* Ações de edição e exclusão dos alimentos */
+.custom-food-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px}
+.custom-food-item .custom-food-select{min-width:0}
+.custom-food-actions{display:flex;align-items:center;gap:2px}
+.custom-food-actions .text-button{display:inline-flex;align-items:center;gap:4px;padding:6px;font-size:9px}
+.custom-food-form-actions{display:flex;gap:7px;flex-wrap:wrap}
+.food-row>.remove-button{flex-shrink:0}
+@media(max-width:480px){.custom-food-item{grid-template-columns:1fr}.custom-food-actions{justify-content:flex-end}}
