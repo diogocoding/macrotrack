@@ -721,7 +721,7 @@ function App() {
     // Alimentos importados com porção em gramas entram automaticamente na biblioteca.
     // A biblioteca armazena os valores nutricionais por 100 g.
     const foodsFromImport: CustomFood[] = imported.flatMap(entry => {
-      const match = entry.portion.match(/([\\d.,]+)\\s*g\\b/i)
+      const match = entry.portion.match(/([\d.,]+)\s*g\b/i)
       if (!match) return []
       const grams = Number(match[1].replace(',', '.'))
       if (!Number.isFinite(grams) || grams <= 0) return []
