@@ -52,7 +52,15 @@ function extractRows(payload: unknown): RawFood[] {
   if (!payload || typeof payload !== 'object') throw new Error('O JSON precisa ser uma lista de alimentos ou um objeto com registros_alimentares/refeicoes.')
   const root = payload as RawFood
   if (Array.isArray(root.registros_alimentares)) return root.registros_alimentares as RawFood[]
-  if (Array.isArray(root.alimentos)) return root.alimentos as RawFood[]
+  if (Array.isArray(root.alimentos)) {
+    return (root.alimentos as RawFood[]).map(food => ({
+      ...food,
+      data: food.data ?? root.data,
+      horario: food.horario ?? root.horario,
+      refeicao: food.refeicao ?? root.refeicao,
+    }))
+  }
+  if (root.alimento || root.nome || root.name) return [root]
   if (Array.isArray(root.refeicoes)) {
     return (root.refeicoes as RawFood[]).flatMap(meal => {
       const foods = Array.isArray(meal.alimentos) ? meal.alimentos as RawFood[] : []
@@ -140,7 +148,7 @@ export default function FoodJsonImport({ defaultDate, onImport }: Props) {
       {error && <div className="notice">{error}</div>}
       {preview.length > 0 && <div className="pending-review">
         <strong>Prévia: {preview.length} {preview.length === 1 ? 'alimento' : 'alimentos'}</strong>
-        {preview.map(item => <span key={item.id}>{item.meal}, {item.name}, {item.portion}, {Math.round(item.calories)} kcal</span>)}
+        {preview.map(item => <span key={item.id}>{item.meal}, {new Date(item.consumedAt ?? '').toLocaleDateString('pt-BR')} às {new Date(item.consumedAt ?? '').toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}, {item.name}, {item.portion}, {Math.round(item.calories)} kcal</span>)}
         <strong>Total: {Math.round(totalCalories)} kcal</strong>
         <button type="button" className="primary-button full-button" onClick={() => onImport(preview)}>Importar {preview.length} {preview.length === 1 ? 'alimento' : 'alimentos'} para o diário</button>
       </div>}
