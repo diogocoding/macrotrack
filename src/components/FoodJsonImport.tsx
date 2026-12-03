@@ -165,25 +165,7 @@ export default function FoodJsonImport({ defaultDate, onImport }: Props) {
         {copyMessage && <small>{copyMessage}</small>}
         <small>Refeições aceitas: Café da manhã, Almoço, Lanche e Jantar. Campos nutricionais devem conter números em gramas ou kcal, sem unidades no valor.</small>
       </div>}
-      <label>JSON da alimentação<textarea value={raw} onChange={event => { setRaw(event.target.value); setPreview([]); setError('') }} rows={12} placeholder={'{
-  "data": "2026-12-02",
-  "refeicoes": [
-    {
-      "refeicao": "Café da manhã",
-      "horario": "08:00",
-      "alimentos": [
-        {
-          "alimento": "Ovos mexidos",
-          "quantidade": "2 unidades",
-          "calorias_kcal": 180,
-          "proteinas_g": 13,
-          "carboidratos_g": 2,
-          "gorduras_g": 13
-        }
-      ]
-    }
-  ]
-}'} /></label>
+      <label>JSON da alimentação<textarea value={raw} onChange={event => { setRaw(event.target.value); setPreview([]); setError('') }} rows={12} placeholder={jsonTemplate} /></label>
       <div className="modal-actions"><button type="button" className="primary-button" onClick={validate} disabled={!raw.trim()}>Validar e visualizar</button></div>
       {error && <div className="notice">{error}</div>}
       {preview.length > 0 && <div className="pending-review">
