@@ -715,8 +715,47 @@ function App() {
     setPending(null); setEditingEntryId(null); setInputMode('search'); setSelectedFood(null); setGrams('100'); setFoodSearch(''); setCustomFoodSearch(''); setNutritionSource(''); setCustomFoodName(''); setCustomFoodCalories(''); setCustomFoodProtein(''); setCustomFoodCarbs(''); setCustomFoodFat(''); setAiTranscript(''); setPhotoName('')
   }
 
-  function importFoodEntries(imported: FoodEntry[]) {
+  async function importFoodEntries(imported: FoodEntry[]) {
     if (!imported.length) return
+
+    // Alimentos importados com porção em gramas entram automaticamente na biblioteca.
+    // A biblioteca armazena os valores nutricionais por 100 g.
+    const foodsFromImport: CustomFood[] = imported.flatMap(entry => {
+      const match = entry.portion.match(/([\\d.,]+)\\s*g\\b/i)
+      if (!match) return []
+      const grams = Number(match[1].replace(',', '.'))
+      if (!Number.isFinite(grams) || grams <= 0) return []
+      return [{
+        id: crypto.randomUUID(),
+        name: entry.name.trim(),
+        calories: Math.round(entry.calories / grams * 100 * 10) / 10,
+        protein: Math.round(entry.protein / grams * 100 * 10) / 10,
+        carbs: Math.round(entry.carbs / grams * 100 * 10) / 10,
+        fat: Math.round(entry.fat / grams * 100 * 10) / 10,
+      }]
+    })
+
+    const mergedFoods = [...customFoods]
+    for (const food of foodsFromImport) {
+      const alreadySaved = mergedFoods.some(item => item.name.trim().toLocaleLowerCase() === food.name.toLocaleLowerCase())
+      if (!alreadySaved) mergedFoods.push(food)
+    }
+
+    if (mergedFoods.length !== customFoods.length) {
+      if (user && supabase) {
+        const { error } = await supabase.auth.updateUser({ data: { macrotrack_custom_foods: mergedFoods } })
+        if (error) setAuthMessage('Os alimentos foram importados para o diário, mas não foi possível salvá-los na biblioteca: ' + error.message)
+        else setCustomFoods(mergedFoods)
+      } else {
+        try {
+          localStorage.setItem('macrotrack_custom_foods_guest', JSON.stringify(mergedFoods))
+          setCustomFoods(mergedFoods)
+        } catch {
+          setAuthMessage('Os alimentos foram importados para o diário, mas não foi possível salvá-los na biblioteca deste dispositivo.')
+        }
+      }
+    }
+
     setEntries(current => [...current, ...imported])
     setSelectedDate(localDateKey(new Date(imported[0].consumedAt ?? new Date().toISOString())))
     setModalOpen(false)
