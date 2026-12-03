@@ -79,6 +79,33 @@ export default function FoodJsonImport({ defaultDate, onImport }: Props) {
   const [raw, setRaw] = useState('')
   const [preview, setPreview] = useState<FoodEntry[]>([])
   const [error, setError] = useState('')
+  const [showFormat, setShowFormat] = useState(false)
+  const [copyMessage, setCopyMessage] = useState('')
+
+  const jsonTemplate = JSON.stringify({
+    data: '2026-12-02',
+    refeicoes: [
+      {
+        refeicao: 'Café da manhã',
+        horario: '08:00',
+        alimentos: [{ alimento: 'Ovos mexidos', quantidade: '2 unidades', calorias_kcal: 180, proteinas_g: 13, carboidratos_g: 2, gorduras_g: 13 }],
+      },
+      {
+        refeicao: 'Almoço',
+        horario: '12:30',
+        alimentos: [{ alimento: 'Peito de frango grelhado', quantidade: '150 g', calorias_kcal: 248, proteinas_g: 46, carboidratos_g: 0, gorduras_g: 5 }],
+      },
+    ],
+  }, null, 2)
+
+  async function copyTemplate() {
+    try {
+      await navigator.clipboard.writeText(jsonTemplate)
+      setCopyMessage('Modelo copiado.')
+    } catch {
+      setCopyMessage('Não foi possível copiar automaticamente. Selecione e copie o JSON exibido.')
+    }
+  }
 
   function validate() {
     setError('')
@@ -125,6 +152,19 @@ export default function FoodJsonImport({ defaultDate, onImport }: Props) {
     <div className="catalog-panel">
       <strong>Importar alimentação por JSON</strong>
       <p>Cole aqui o JSON que eu gerar a partir do que você comeu. Você pode importar um único alimento ou todas as refeições do dia de uma vez.</p>
+      <div className="modal-actions">
+        <button type="button" className="secondary-button" onClick={() => setShowFormat(value => !value)}>
+          {showFormat ? 'Ocultar formato do JSON' : 'Ver formato do JSON'}
+        </button>
+      </div>
+      {showFormat && <div className="pending-review">
+        <strong>Modelo de JSON para preencher</strong>
+        <p>Use este modelo para registrar várias refeições. Para um único alimento, também aceitamos um objeto com alimento, refeicao, quantidade, calorias_kcal, proteinas_g, carboidratos_g e gorduras_g.</p>
+        <pre style={{ whiteSpace: "pre-wrap", overflowX: "auto", fontSize: "12px", padding: "12px", borderRadius: "8px", background: "var(--surface-secondary, #f3f4f6)" }}>{jsonTemplate}</pre>
+        <button type="button" className="secondary-button" onClick={copyTemplate}>Copiar modelo JSON</button>
+        {copyMessage && <small>{copyMessage}</small>}
+        <small>Refeições aceitas: Café da manhã, Almoço, Lanche e Jantar. Campos nutricionais devem conter números em gramas ou kcal, sem unidades no valor.</small>
+      </div>}
       <label>JSON da alimentação<textarea value={raw} onChange={event => { setRaw(event.target.value); setPreview([]); setError('') }} rows={12} placeholder={'{
   "data": "2026-12-02",
   "refeicoes": [
